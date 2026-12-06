@@ -25,7 +25,7 @@ extension SettingsView {
             fontSizeRow
         case .readingFont:
             navigationRow(
-                destination: ReadingFontPickerView(),
+                destination: ReadingFontPickerView().buttonStyle(.plain),
                 icon: "textformat",
                 title: "okuma yazı tipi",
                 detail: preferences.readingFont.name

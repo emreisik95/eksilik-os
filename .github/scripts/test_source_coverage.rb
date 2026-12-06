@@ -1,9 +1,19 @@
 require 'minitest/autorun'
 require 'tmpdir'
 require 'fileutils'
+require 'open3'
+require 'rbconfig'
 require_relative 'report_source_coverage'
 
 class SourceCoverageTest < Minitest::Test
+  REPORTER = File.expand_path('report_source_coverage.rb', __dir__)
+
+  def test_command_requires_an_archive
+    _, error, status = Open3.capture3(RbConfig.ruby, REPORTER)
+    refute status.success?
+    assert_includes error, 'Usage'
+  end
+
   def test_distinct_executable_lines_and_unmapped_files_across_products
     Dir.mktmpdir do |root|
       %w[App Tests].each { |name| Dir.mkdir(File.join(root, name)) }
@@ -22,6 +32,11 @@ class SourceCoverageTest < Minitest::Test
       lines << { 'isExecutable' => false, 'line' => 4 }
       archive = { File.join(root, files[0]) => lines, File.join(root, files[2]) => lines }
       report = source_coverage(archive, root)
+      archive_file = File.join(root, 'lines.json')
+      File.write(archive_file, JSON.generate(archive))
+      output, error, status = Open3.capture3(RbConfig.ruby, REPORTER, archive_file, root)
+      assert status.success?, error
+      assert_equal JSON.parse(JSON.generate(report)), JSON.parse(output)
       assert_equal 1, report[:covered]
       assert_equal 4, report[:executable]
       assert_equal files.first(2), report[:files].keys
