@@ -49,7 +49,8 @@ final class OfflineDownloadManager: NSObject, @unchecked Sendable {
     private let sessionFactory: (URLSessionDownloadDelegate, OperationQueue) -> URLSession
     private let stateQueue = DispatchQueue(label: "com.eksilik.offline-download-state")
     private var enqueuedKeys = Set<String>()
-    private var backgroundCompletionHandler: (() -> Void)?
+    private var backgroundCompletionHandlers: [() -> Void] = []
+    private let pendingEventWork = DispatchGroup()
     private var activeSession: URLSession?
     private var session: URLSession {
         stateQueue.sync {
@@ -86,7 +87,7 @@ final class OfflineDownloadManager: NSObject, @unchecked Sendable {
 
     func reconnect(completionHandler: @escaping () -> Void) {
         stateQueue.async {
-            self.backgroundCompletionHandler = completionHandler
+            self.backgroundCompletionHandlers.append(completionHandler)
         }
         activate()
     }
@@ -178,7 +179,9 @@ final class OfflineDownloadManager: NSObject, @unchecked Sendable {
         let path = topic.request.settingPage(page).pathAndQuery
         guard let baseURL = URL(string: EksiRouter.baseURL),
               let url = URL(string: "/" + path, relativeTo: baseURL)?.absoluteURL else {
-            Task { await transferFailed(descriptor, message: NetworkError.invalidURL.localizedDescription) }
+            processEvent { [self] in
+                await transferFailed(descriptor, message: NetworkError.invalidURL.localizedDescription)
+            }
             return
         }
         enqueue(descriptor: descriptor, url: url)
@@ -272,7 +275,7 @@ extension OfflineDownloadManager: URLSessionDownloadDelegate {
                 let mediaURLs = parsed.entries.flatMap(\.imageURLs)
                     + parsed.entries.compactMap { $0.author.avatarURL }
 
-                Task {
+                processEvent { [self] in
                     do {
                         try await store.savePage(page)
                         await enqueueMedia(topicID: descriptor.topicID, rawURLs: mediaURLs)
@@ -282,7 +285,7 @@ extension OfflineDownloadManager: URLSessionDownloadDelegate {
                     }
                 }
             } catch {
-                Task { await transferFailed(descriptor, message: error.localizedDescription) }
+                processEvent { [self] in await transferFailed(descriptor, message: error.localizedDescription) }
             }
 
         case .media:
@@ -295,7 +298,7 @@ extension OfflineDownloadManager: URLSessionDownloadDelegate {
                     throw NetworkError.requestFailed(statusCode: statusCode)
                 }
                 try FileManager.default.moveItem(at: location, to: stagingURL)
-                Task {
+                processEvent { [self] in
                     do {
                         _ = try await store.saveMedia(
                             from: stagingURL,
@@ -309,7 +312,7 @@ extension OfflineDownloadManager: URLSessionDownloadDelegate {
                     }
                 }
             } catch {
-                Task { await transferFailed(descriptor, message: error.localizedDescription) }
+                processEvent { [self] in await transferFailed(descriptor, message: error.localizedDescription) }
             }
         }
     }
@@ -325,17 +328,25 @@ extension OfflineDownloadManager: URLSessionDownloadDelegate {
         }
         if let error {
             if (error as? URLError)?.code == .cancelled { return }
-            Task { await transferFailed(descriptor, message: error.localizedDescription) }
+            processEvent { [self] in await transferFailed(descriptor, message: error.localizedDescription) }
         }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         stateQueue.async {
-            let handler = self.backgroundCompletionHandler
-            self.backgroundCompletionHandler = nil
-            DispatchQueue.main.async {
-                handler?()
+            let handlers = self.backgroundCompletionHandlers
+            self.backgroundCompletionHandlers.removeAll()
+            self.pendingEventWork.notify(queue: .main) {
+                handlers.forEach { $0() }
             }
+        }
+    }
+
+    private func processEvent(_ operation: @escaping @Sendable () async -> Void) {
+        pendingEventWork.enter()
+        Task {
+            defer { pendingEventWork.leave() }
+            await operation()
         }
     }
 
