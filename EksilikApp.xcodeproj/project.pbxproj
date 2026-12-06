@@ -239,6 +239,7 @@
 		9637F579577E298162A757D9 /* AlternatePixel@2x~ipad.png in Resources */ = {isa = PBXBuildFile; fileRef = 78E70AFDD4930DE4D9020B4B /* AlternatePixel@2x~ipad.png */; };
 		96DE773F195D9562E63AB5CB /* NavigationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D2917A54C11E83B74EAABF /* NavigationCoordinator.swift */; };
 		9768B05932667E8B9D89F54E /* MessageBubblePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14777742FD7C7736667B5272 /* MessageBubblePresentation.swift */; };
+		97AC358167543CF02EE4D6FE /* FollowingActivityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD35FC49F61ED708F368B38 /* FollowingActivityUITests.swift */; };
 		97C3EDD8D3662EA26DE76E09 /* AtkinsonHyperlegibleNext-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BED073743D7ED52D6B5E8C06 /* AtkinsonHyperlegibleNext-Bold.ttf */; };
 		97E184A0553763CF4C6975FE /* PopularTopicsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1284526350BE5A89495BA592 /* PopularTopicsProvider.swift */; };
 		980F4B0BF5E93F85E0BFC278 /* HomeTabView+NavigationShells.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC01DACB706B3518F6B1D7B1 /* HomeTabView+NavigationShells.swift */; };
@@ -544,6 +545,7 @@
 		48F90FA1ED99452C4AC6B4DE /* TopicService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopicService.swift; sourceTree = "<group>"; };
 		494E6CD780686003B5C84E0B /* WidgetPresentationPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPresentationPolicyTests.swift; sourceTree = "<group>"; };
 		4C30D4CE35FBEFD28DC40ACF /* EntryComposeFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryComposeFeatureTests.swift; sourceTree = "<group>"; };
+		4CD35FC49F61ED708F368B38 /* FollowingActivityUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowingActivityUITests.swift; sourceTree = "<group>"; };
 		4D83AC54E672E289283308B7 /* FeedbackEmailTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackEmailTests.swift; sourceTree = "<group>"; };
 		4EDACE7C17A5F8173BBBDF2F /* AlternateCoffee@1x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AlternateCoffee@1x.png"; sourceTree = "<group>"; };
 		4EE4D90695201FE418B4ADA0 /* CachedRemoteImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedRemoteImage.swift; sourceTree = "<group>"; };
@@ -1492,6 +1494,7 @@
 				148B6EA3BA5AC256A33A9F7E /* CustomThemeLibraryUITests.swift */,
 				B2BA30F645D84BC3B719E5CE /* EntryInteractionUITests.swift */,
 				323AA5D03C4FBC19BC287370 /* FeedbackUITests.swift */,
+				4CD35FC49F61ED708F368B38 /* FollowingActivityUITests.swift */,
 				F4C38E7E3AB14CA101CD228E /* HomeNavigationUITests.swift */,
 				7A3F60255F3E8266723C0D48 /* OfflineReadingUITests.swift */,
 				B031DA7E00B30FDF9E0B6DD2 /* ProfileInteractionUITests.swift */,
@@ -1916,6 +1919,7 @@
 				DCB79C42A74CC24072D8A23D /* CustomThemeLibraryUITests.swift in Sources */,
 				88DA564D51A4956A22AF93AB /* EntryInteractionUITests.swift in Sources */,
 				300C3979DC7A6A43FE2562BC /* FeedbackUITests.swift in Sources */,
+				97AC358167543CF02EE4D6FE /* FollowingActivityUITests.swift in Sources */,
 				75359B002A82886A0811C833 /* HomeNavigationUITests.swift in Sources */,
 				6CE502E5571056D897C2C854 /* OfflineReadingUITests.swift in Sources */,
 				901455F08AC40654701C7BC9 /* ProfileInteractionUITests.swift in Sources */,
@@ -2336,6 +2340,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
+				LM_FORCE_LINK_GENERATION = YES;
 				MARKETING_VERSION = 2.0.8;
 				PRODUCT_BUNDLE_IDENTIFIER = emre.isik.Eksilik.widget;
 				SDKROOT = iphoneos;
@@ -2534,6 +2539,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
+				LM_FORCE_LINK_GENERATION = YES;
 				MARKETING_VERSION = 2.0.8;
 				PRODUCT_BUNDLE_IDENTIFIER = emre.isik.Eksilik.widget;
 				PROVISIONING_PROFILE_SPECIFIER = "Eksilik Widget App Store AppGroups 2026";

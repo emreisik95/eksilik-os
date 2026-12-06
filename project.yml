@@ -196,6 +196,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.widget
+        LM_FORCE_LINK_GENERATION: YES
         MARKETING_VERSION: "2.0.8"
         CURRENT_PROJECT_VERSION: "23"
         CODE_SIGN_ENTITLEMENTS: EksilikWidget.entitlements
