@@ -155,11 +155,14 @@ def squircle_mask(size: int, supersample: int = 4) -> Image.Image:
 
 
 def build_sheet() -> Path:
-    entries = [("oldschool", Image.open(PRIMARY).convert("RGB").resize((180, 180), Image.LANCZOS))]
-    homescreen = [("oldschool", Image.open(PRIMARY).convert("RGB").resize((180, 180), Image.LANCZOS))]
+    with Image.open(PRIMARY) as primary:
+        rgb = primary.convert("RGB")
+        entries = [("oldschool", rgb.resize((180, 180), Image.LANCZOS))]
+        homescreen = [("oldschool", rgb.resize((120, 120), Image.LANCZOS))]
     for name, title, _ in ICONS:
-        entries.append((title, Image.open(OUT_DIR / f"{name}@3x.png").convert("RGB")))
-        homescreen.append((title, Image.open(OUT_DIR / f"{name}@3x.png").convert("RGB")))
+        with Image.open(OUT_DIR / f"{name}@3x.png") as large, Image.open(OUT_DIR / f"{name}@2x.png") as small:
+            entries.append((title, large.convert("RGB")))
+            homescreen.append((title, small.convert("RGB")))
 
     cols = 5
     tile = 180
@@ -222,9 +225,7 @@ def build_sheet() -> Path:
         col, row = index % hs_cols, index // hs_cols
         x = hs_x + 48 + col * (hs_icon + hs_gap_x)
         y = hs_y + 48 + row * (hs_icon + hs_gap_y)
-        # Simulate the 60 pt rendition: 120 px (@2x) art.
-        icon = image.resize((hs_icon, hs_icon), Image.LANCZOS)
-        sheet.paste(icon, (x, y), mask)
+        sheet.paste(image, (x, y), mask)
         bbox = draw.textbbox((0, 0), title, font=small_font)
         draw.text(
             (x + (hs_icon - (bbox[2] - bbox[0])) / 2, y + hs_icon + 8),
@@ -251,6 +252,7 @@ def main() -> None:
         for name in targets:
             if name not in known:
                 sys.exit(f"unknown icon {name}; known: {', '.join(known)}")
+        for name in targets:
             render_icon(name, known[name])
     sheet = build_sheet()
     if args.sheet_copy:

@@ -34,6 +34,13 @@ jobs:
       - name: Lint shell policy scripts
         run: find .github/scripts -type f -name '*.sh' -print0 | xargs -0 shellcheck
 
+      - name: Render alternate icons and check the packaged renditions
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y librsvg2-bin python3-pil python3-coverage
+          /usr/bin/python3 -m coverage run --branch --include='*/design/app-icons/render.py' -m unittest discover -s design/app-icons -p test_render.py
+          /usr/bin/python3 -m coverage report --fail-under=100
+
       - name: Test coverage gate
         run: |
           bash .github/scripts/test_coverage_gate.sh
