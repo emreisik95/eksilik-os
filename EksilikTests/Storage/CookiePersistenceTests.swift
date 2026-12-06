@@ -23,9 +23,9 @@ final class CookiePersistenceTests: XCTestCase {
         return Fixture(cookies: cookies, storage: storage, defaults: defaults, key: key)
     }
 
-    private func cookie(_ name: String, domain: String = ".eksisozluk.com") throws -> HTTPCookie {
+    private func cookie(_ name: String, domain: String = ".eksisozluk.com", path: String = "/") throws -> HTTPCookie {
         try XCTUnwrap(HTTPCookie(properties: [
-            .domain: domain, .path: "/", .name: name, .value: "sample",
+            .domain: domain, .path: path, .name: name, .value: "sample",
             .secure: "TRUE", HTTPCookiePropertyKey("HttpOnly"): "TRUE",
             .expires: Date(timeIntervalSince1970: 2_524_608_000),
         ]))
@@ -98,6 +98,48 @@ final class CookiePersistenceTests: XCTestCase {
         scope.defaults.set(Data("bad json".utf8), forKey: scope.key)
         scope.cookies.restore()
         XCTAssertFalse(scope.cookies.hasAuthCookies)
+        XCTAssertTrue((scope.storage.cookies ?? []).isEmpty)
+    }
+
+    @MainActor
+    func testRemovingOneBrowserCookiePreservesSameNameAtOtherHostsAndPathsAfterRestore() async throws {
+        let host = "reader.example.test"
+        let scope = try fixture(host: host)
+        let browser = WKWebsiteDataStore.nonPersistent()
+        let deleted = try cookie("a", domain: host)
+        let nested = try cookie("a", domain: host, path: "/notebook")
+        let child = try cookie("a", domain: "archive." + host)
+        let unrelated = try cookie("a", domain: "other.example.test")
+        scope.storage.setCookie(unrelated)
+        for item in [deleted, nested, child] { await browser.httpCookieStore.setCookie(item) }
+        await scope.cookies.syncFromWebView(in: browser)
+        XCTAssertTrue(scope.cookies.hasAuthCookies)
+        await browser.httpCookieStore.deleteCookie(deleted)
+        await scope.cookies.syncFromWebView(in: browser)
+        XCTAssertFalse(scope.cookies.hasAuthCookies)
+
+        for item in [nested, child] { scope.storage.deleteCookie(item) }
+        scope.cookies.restore()
+        let restored = (scope.storage.cookies ?? []).map { $0.domain + $0.path }
+        XCTAssertEqual(Set(restored), Set([nested, child, unrelated].map { $0.domain + $0.path }))
+        let reopened = WKWebsiteDataStore.nonPersistent()
+        await scope.cookies.injectIntoWebView(in: reopened)
+        let injected = await reopened.httpCookieStore.allCookies()
+        XCTAssertEqual(Set(injected.map { $0.domain + $0.path }), Set([nested, child].map { $0.domain + $0.path }))
+    }
+
+    @MainActor
+    func testEmptyBrowserSnapshotErasesBothCredentialCopiesAndCannotRestoreTheFormerSession() async throws {
+        let scope = try fixture(host: "reader.example.test")
+        let source = try cookie("a", domain: "reader.example.test")
+        scope.cookies.saveBrowserCookies([source])
+        let previous = try XCTUnwrap(KeychainHelper.get(key: scope.key))
+        scope.defaults.set(try XCTUnwrap(Data(base64Encoded: previous)), forKey: scope.key)
+        await scope.cookies.syncFromWebView(in: .nonPersistent())
+        XCTAssertFalse(scope.cookies.hasAuthCookies)
+        XCTAssertNil(KeychainHelper.get(key: scope.key))
+        XCTAssertNil(scope.defaults.data(forKey: scope.key))
+        scope.cookies.restore()
         XCTAssertTrue((scope.storage.cookies ?? []).isEmpty)
     }
 
