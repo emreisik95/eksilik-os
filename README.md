@@ -50,35 +50,7 @@ open EksilikApp.xcodeproj
 SPM bağımlılıkları Xcode tarafından otomatik çözülür.
 SPM dependencies are resolved automatically by Xcode.
 
-### Bağımlılıklar / Dependencies
-
-- [Kanna](https://github.com/tid-kijyun/Kanna) 5.3.0 — HTML parsing
-- [KeychainAccess](https://github.com/kishikawakatsumi/KeychainAccess) 4.2.2 — Secure storage
-
-## Mimari / Architecture
-
-```
-App → Views → ViewModels → Services → Core (Network/Parsing/Auth/Theme/Nav/Storage) → Models
-```
-
-- **SwiftUI** + **MVVM**
-- **async/await** ağ katmanı / network layer
-- **Kanna** ile HTML parsing (web API yok, HTML scraping)
-- **WKWebView** Cloudflare bypass + cookie yönetimi
-- **NavigationStack** (iOS 16+) ile programatik navigasyon
-- Atomik dosya deposu + arka plan `URLSession` ile devam edebilir çevrimdışı indirmeler
-
-## Doğrulama / Verification
-
-Çekirdek ayrıştırıcı, URL, sayfalama ve çevrimdışı depolama kontrolleri Xcode olmadan da çalıştırılabilir:
-
-```bash
-swift run EksilikCoreHarness
-```
-
-Tam uygulama derlemesi ve simülatör testleri için eksiksiz Xcode kurulumu gerekir.
-
-Katkılar test güdümlü ilerler: üretim Swift değişiklikleri karşılık gelen test değişikliğiyle birlikte gelmeli ve coverage mevcut tabanın altına düşmemelidir. Ayrıntılar için [CONTRIBUTING.md](CONTRIBUTING.md), güvenlik bildirimleri için [SECURITY.md](SECURITY.md) dosyasına bakın.
+Katkıda bulunmak ve testleri çalıştırmak için [katkı rehberine](CONTRIBUTING.md), güvenlik bildirimleri için [güvenlik politikasına](SECURITY.md) bakın.
 
 ## Temalar / Themes
 

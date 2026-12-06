@@ -29,18 +29,53 @@ enum ExternalLinkPolicy {
         "discord.gg",
     ]
 
-    static func addingTextMarkers(to html: String) -> String {
-        guard let regex = try? NSRegularExpression(
-            pattern: #"(<a\s+[^>]*href\s*=\s*"https?://[^"]*"[^>]*>)(.*?)(</a>)"#,
-            options: [.dotMatchesLineSeparators, .caseInsensitive]
-        ) else { return html }
+    // Consume whole tags so a quoted attribute or a comment cannot introduce an anchor.
+    private static let tag = #/
+        <!-- (?s:.*?) (?: --> | \z )
+        |
+        < (?<closing>/?) (?<name>[a-zA-Z][a-zA-Z0-9:-]*) (?=[\s/>])
+        (?<attributes> (?: [^"'<>] | "[^"]*" | '[^']*' )* ) >
+        /#
+    private static let attribute = #/
+        (?<name> [^\s"'<>/=]+ )
+        (?: \s* = \s* (?: "(?<doubleQuoted>[^"]*)" | '(?<singleQuoted>[^']*)' | (?<unquoted>[^\s"'<>]+) ) )?
+        /#
+    private static let rawTextElements: Set<String> = ["script", "style", "textarea", "title"]
 
-        let range = NSRange(location: 0, length: (html as NSString).length)
-        return regex.stringByReplacingMatches(
-            in: html,
-            range: range,
-            withTemplate: "$1$2 \(textMarker)$3"
-        )
+    static func addingTextMarkers(to html: String) -> String {
+        var result = ""
+        var copiedThrough = html.startIndex
+        var markAnchor = false
+        var rawTextElement: String?
+
+        for tag in html.matches(of: tag) {
+            guard let name = tag.name?.lowercased(), let attributes = tag.attributes else { continue }
+            let isClosing = tag.closing == "/"
+            if let rawName = rawTextElement {
+                if isClosing && name == rawName { rawTextElement = nil }
+                continue
+            }
+            if !isClosing && rawTextElements.contains(name) { rawTextElement = name }
+            guard name == "a" else { continue }
+            if isClosing {
+                let beforeClose = html[copiedThrough..<tag.range.lowerBound]
+                if markAnchor && !beforeClose.hasSuffix(textMarker) {
+                    result += beforeClose + " " + textMarker
+                    copiedThrough = tag.range.lowerBound
+                }
+                markAnchor = false
+            } else {
+                markAnchor = hasWebDestination(in: attributes)
+            }
+        }
+        return result + html[copiedThrough...]
+    }
+
+    private static func hasWebDestination(in attributes: Substring) -> Bool {
+        guard let href = attributes.matches(of: attribute).first(where: { $0.name.lowercased() == "href" }),
+              let value = href.doubleQuoted ?? href.singleQuoted ?? href.unquoted else { return false }
+        let url = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return url.hasPrefix("https://") || url.hasPrefix("http://")
     }
 
     static func prefersNativeApp(_ url: URL) -> Bool {

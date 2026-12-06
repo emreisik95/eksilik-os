@@ -59,7 +59,28 @@ final class OfflineSeylerStoreTests: XCTestCase {
         XCTAssertNil(deletedMediaURL)
     }
 
-    private func makeArticle(title: String) -> SeylerArticle {
+    func testUnavailableHeroDoesNotPreventOfflineReadingOrLaterImageDownloads() async throws {
+        let inlineImage = try XCTUnwrap(URL(string: "https://media.invalid/inline.jpg"))
+        let article = makeArticle(title: "çevrimdışı", extraBlocks: [.image(url: inlineImage, caption: "görsel")])
+        let heroImage = try XCTUnwrap(article.heroImageURL)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ArticleImageFixture.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+
+        let saved = try await store.saveArticleAndMedia(article, session: session)
+
+        let reopened = OfflineSeylerStore(rootURL: rootURL)
+        let loaded = try await reopened.loadArticle(sourceURL: article.sourceURL)
+        let unavailable = await reopened.localMediaURL(articleID: saved.id, sourceURL: heroImage)
+        let available = await reopened.localMediaURL(articleID: saved.id, sourceURL: inlineImage)
+        XCTAssertEqual(loaded.article, article)
+        XCTAssertNil(unavailable)
+        let localImage = try XCTUnwrap(available)
+        XCTAssertEqual(try Data(contentsOf: localImage), ArticleImageFixture.imageBytes)
+    }
+
+    private func makeArticle(title: String, extraBlocks: [SeylerArticleBlock] = []) -> SeylerArticle {
         SeylerArticle(
             sourceURL: URL(string: "https://eksiseyler.com/ornek-yazi")!,
             title: title,
@@ -68,13 +89,39 @@ final class OfflineSeylerStoreTests: XCTestCase {
             date: "14.08.2026",
             readCount: "42",
             shareCount: nil,
-            heroImageURL: URL(string: "https://seyler.ekstat.com/hero.jpg"),
+            heroImageURL: URL(string: "https://media.invalid/hero.jpg"),
             authors: ["yazar"],
             blocks: [
                 .paragraph("ilk paragraf"),
                 .heading("ara başlık"),
                 .list(["bir", "iki"]),
-            ]
+            ] + extraBlocks
         )
     }
+}
+
+private final class ArticleImageFixture: URLProtocol {
+    static let imageBytes = Data([0xff, 0xd8, 0xff, 0xd9])
+
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        let found = url.path == "/inline.jpg"
+        guard let response = HTTPURLResponse(
+            url: url, statusCode: found ? 200 : 503, httpVersion: "HTTP/1.1", headerFields: nil
+        ) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: found ? Self.imageBytes : Data("unavailable".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

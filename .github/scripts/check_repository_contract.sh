@@ -41,27 +41,7 @@ for path in "${required_files[@]}"; do
     [[ -s "$path" ]] || fail "$path is missing or empty"
 done
 
-if grep -Rqs 'pull_request_target' .github/workflows; then
-    fail "pull_request_target is forbidden"
-fi
-
-while IFS= read -r workflow; do
-    grep -q '^permissions:' "$workflow" || fail "$workflow must declare top-level permissions"
-done < <(find .github/workflows -type f -name '*.yml' -print | sort)
-
-while IFS= read -r reference; do
-    case "$reference" in
-        ./*) ;;
-        docker://*@sha256:????????????????????????????????????????????????????????????????) ;;
-        *@????????????????????????????????????????) ;;
-        *) fail "action reference is not pinned to an immutable digest: $reference" ;;
-    esac
-done < <(grep -RhoE 'uses:[[:space:]]*[^[:space:]]+' .github/workflows | awk '{print $2}')
-
-checkout_count="$(grep -RhcE 'uses:[[:space:]]*actions/checkout@' .github/workflows | awk '{ total += $1 } END { print total + 0 }')"
-credential_count="$(grep -RhcE 'persist-credentials:[[:space:]]*false' .github/workflows | awk '{ total += $1 } END { print total + 0 }')"
-[[ "$credential_count" -ge "$checkout_count" ]] \
-    || fail "every checkout must set persist-credentials: false"
+ruby .github/scripts/check_workflow_policy.rb
 
 build_workflow=".github/workflows/build.yml"
 grep -Fq -- '-enableCodeCoverage YES' "$build_workflow" || fail "CI must enable Xcode coverage"
@@ -85,7 +65,6 @@ fi
 codeql_workflow=".github/workflows/codeql.yml"
 grep -Fq 'build-mode: manual' "$codeql_workflow" || fail "CodeQL must use a manual Swift build"
 grep -Fq 'xcodegen generate' "$codeql_workflow" || fail "CodeQL must generate the Xcode project"
-grep -Fq 'security-events: write' "$codeql_workflow" || fail "CodeQL needs narrowly scoped security-events access"
 
 release_workflow=".github/workflows/app-store-release.yml"
 grep -Fq "github.ref == 'refs/heads/main'" "$release_workflow" || fail "releases must be main-only"
