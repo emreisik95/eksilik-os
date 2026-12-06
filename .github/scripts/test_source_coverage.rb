@@ -66,6 +66,10 @@ class SourceCoverageTest < Minitest::Test
       end
       File.write(file, 'struct {')
       assert_match(/Could not parse/, assert_raises(RuntimeError) { source_coverage(archive, root) }.message)
+      _, success = Open3.capture2(RbConfig.ruby, '-e', 'exit 0')
+      Open3.stub(:capture2e, ['', success]) do
+        assert_match(/Could not parse/, assert_raises(RuntimeError) { source_coverage(archive, root) }.message)
+      end
     end
   end
 end

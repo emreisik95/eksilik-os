@@ -4,10 +4,10 @@ require 'open3'
 require 'yaml'
 
 def verify_unmapped_source(path)
-  tree, diagnostics, status = Open3.capture3('swiftc', '-frontend', '-dump-parse', path)
-  raise "Could not parse #{path}: #{diagnostics}" unless status.success?
+  tree, status = Open3.capture2e('swiftc', '-frontend', '-dump-parse', path)
+  raise "Could not parse #{path}: #{tree}" unless status.success? && tree.match?(/^\(source_file\b/)
   # Stored initializers, implemented bodies and top-level code need a coverage map.
-  if tree.match?(/\((?:brace_stmt\b|original_init=|top_level_code_decl\b)/)
+  if tree.match?(/^\s*\((?:brace_stmt\b|original_init=|top_level_code_decl\b)/)
     raise "Missing executable coverage for #{path}"
   end
 end
