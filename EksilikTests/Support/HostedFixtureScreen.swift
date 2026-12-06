@@ -98,6 +98,7 @@ private struct SelectionTrigger: UIViewRepresentable {
 
     func updateUIView(_ uiView: HostedSelectionButton, context: Context) {
         uiView.trigger = trigger
+        uiView.isEnabled = context.environment.isEnabled
     }
 }
 

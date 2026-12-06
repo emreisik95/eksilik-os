@@ -32,7 +32,8 @@ final class ThemeCustomizationFeatureTests: XCTestCase {
         let original = CustomTheme(name: "Boğaz sabahı", baseTheme: .bosphorus, palette: AppTheme.bosphorus.palette)
         manager.saveCustomTheme(original)
         var imports: [CustomTheme] = []
-        let screen = ThemeImportView { imports.append($0) }.environmentObject(manager)
+        let screen = ThemeImportView(confirmationStyle: HostedSelectionStyle()) { imports.append($0) }
+            .environmentObject(manager)
         let window = try hostFixtureScreen(screen, width: 390)
         let field = try await value { self.descendants(UITextView.self, in: window).first }
         _ = try await confirmation(in: window, enabled: false)
@@ -42,7 +43,8 @@ final class ThemeCustomizationFeatureTests: XCTestCase {
         XCTAssertTrue(invalidStatus.contains("bozuk"), invalidStatus)
         XCTAssertTrue(imports.isEmpty)
         enter("  " + ThemeShareCode.encode(original) + "\n", into: field)
-        try activate(await confirmation(in: window, enabled: true))
+        let confirm = try await confirmation(in: window, enabled: true)
+        confirm.sendActions(for: .touchUpInside)
         let received = try await value { imports.first }
         XCTAssertEqual(imports.count, 1)
         XCTAssertNotEqual(received.id, original.id)
@@ -56,10 +58,12 @@ final class ThemeCustomizationFeatureTests: XCTestCase {
         let defaults = try isolatedDefaults()
         let manager = ThemeManager(defaults: defaults)
         let draft = manager.makeDraft(from: .notebook)
-        let screen = ThemeEditorView(theme: draft, isNew: true).environmentObject(manager)
+        let screen = ThemeEditorView(theme: draft, isNew: true, confirmationStyle: HostedSelectionStyle())
+            .environmentObject(manager)
         let window = try hostFixtureScreen(screen, width: 390)
         let name = try await value {
-            self.descendants(UITextField.self, in: window).first { $0.placeholder == "tema adı" }
+            self.descendants(UITextField.self, in: window)
+                .first { $0.placeholder == "tema adı" || $0.text == draft.name }
         }
         let hex = try await value {
             self.descendants(UITextField.self, in: window)
@@ -75,7 +79,8 @@ final class ThemeCustomizationFeatureTests: XCTestCase {
         await Task.yield()
         XCTAssertTrue(manager.customThemes.isEmpty)
         XCTAssertTrue(ThemeManager(defaults: defaults).customThemes.isEmpty)
-        try activate(await confirmation(in: window, enabled: true))
+        let confirm = try await confirmation(in: window, enabled: true)
+        confirm.sendActions(for: .touchUpInside)
         let saved = try await value { manager.customThemes.first }
         var expected = draft
         expected.name = "Kaydedilen defter"
@@ -104,35 +109,20 @@ final class ThemeCustomizationFeatureTests: XCTestCase {
         return current + root.subviews.flatMap { descendants(type, in: $0) }
     }
 
-    private func confirmation(in window: UIWindow, enabled: Bool) async throws -> UIBarButtonItem {
+    private func confirmation(in window: UIWindow, enabled: Bool) async throws -> HostedSelectionButton {
         try await value {
             window.layoutIfNeeded()
-            return self.descendants(UINavigationBar.self, in: window)
-                .compactMap { $0.topItem?.rightBarButtonItem }
-                .first { $0.isEnabled == enabled }
+            return self.descendants(HostedSelectionButton.self, in: window).first { $0.isEnabled == enabled }
         }
     }
 
-    private func activate(_ item: UIBarButtonItem) throws {
-        if let action = item.primaryAction {
-            let control = UIControl()
-            control.addAction(action, for: .primaryActionTriggered)
-            control.sendActions(for: .primaryActionTriggered)
-        } else if let selector = item.action {
-            XCTAssertTrue(UIApplication.shared.sendAction(selector, to: item.target, from: item, for: nil))
-        } else {
-            let custom = try XCTUnwrap(item.customView)
-            let control = try XCTUnwrap(descendants(UIControl.self, in: custom).first)
-            control.sendActions(for: .touchUpInside)
-        }
-    }
-
-    private func value<T>(_ lookup: () -> T?) async throws -> T {
+    private func value<T>(file: StaticString = #filePath, line: UInt = #line, _ lookup: () -> T?) async throws -> T {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         while ContinuousClock.now < deadline {
             if let found = lookup() { return found }
             try await Task.sleep(for: .milliseconds(25))
         }
+        XCTFail("Timed out waiting for hosted control or state", file: file, line: line)
         throw URLError(.timedOut)
     }
 }

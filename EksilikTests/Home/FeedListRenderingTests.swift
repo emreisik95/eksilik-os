@@ -123,7 +123,13 @@ final class FeedListRenderingTests: XCTestCase {
         XCTAssertTrue(visible.contains("kimse gorunmuyor"), visible)
         XCTAssertFalse(visible.contains("winter finch") || visible.contains("tekrar dene"), visible)
         await model.load(force: true)
-        visible = try await text(screen)
+        XCTAssertNotNil(model.error)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        repeat {
+            visible = try await text(screen)
+            if visible.contains("500") && visible.contains("tekrar dene") { break }
+            try await Task.sleep(for: .milliseconds(50))
+        } while ContinuousClock.now < deadline
         XCTAssertTrue(visible.contains("500") && visible.contains("tekrar dene"), visible)
         XCTAssertFalse(visible.contains("kimse gorunmuyor"), visible)
         let paths = await requests.paths

@@ -89,25 +89,39 @@ final class OfflineScreenInteractionTests: XCTestCase {
             category: "Plants", date: nil, readCount: nil, shareCount: nil, heroImageURL: nil, authors: [], blocks: [])
         _ = try await articles.saveArticle(article)
         NotificationCenter.default.post(name: .offlineSeylerDidChange, object: nil)
-        try await waitFor { model.items.count == 2 && model.seylerItems.count == 1 && !model.isLoading }
-        let full = try await fixtureScreenText(window).map(\.text).joined(separator: " ")
-        for label in ["winter market", "summer market", "fixture storage full", "cedar grove", "plants"] {
-            XCTAssertTrue(full.contains(label), full)
+        try await waitFor {
+            model.items.count == 2 && model.seylerItems.count == 1 && !model.isLoading
+                && model.items.contains { $0.topic.id == failed.id && $0.topic.status == .failed }
         }
+        let labels = ["winter market", "summer market", "fixture storage full", "cedar grove", "plants"]
+        _ = try await rendered(window, containing: labels)
         let story = try XCTUnwrap(model.seylerItems.first)
         await model.delete(story)
         await model.cancel(queued)
-        let partial = try await fixtureScreenText(window).map(\.text).joined(separator: " ")
-        XCTAssertTrue(partial.contains("iptal edildi"), partial)
+        try await waitFor {
+            model.seylerItems.isEmpty
+                && model.items.contains { $0.topic.id == queued.id && $0.topic.status == .cancelled }
+        }
+        let partial = try await rendered(window, containing: ["iptal edildi", "winter market"])
         XCTAssertFalse(partial.contains("cedar grove"), partial)
-        XCTAssertTrue(partial.contains("winter market"), partial)
         try await store.deleteTopic(id: failed.id)
         try await store.deleteTopic(id: queued.id)
         NotificationCenter.default.post(name: .offlineTopicsDidChange, object: nil)
         try await waitFor { model.items.isEmpty && !model.isLoading }
-        let empty = try await fixtureScreenText(window).map(\.text).joined(separator: " ")
-        XCTAssertTrue(empty.contains("icerik yok"), empty)
+        let empty = try await rendered(window, containing: ["icerik yok"])
         XCTAssertFalse(empty.contains("market"), empty)
+    }
+
+    private func rendered(_ window: UIWindow, containing labels: [String]) async throws -> String {
+        let limit = ContinuousClock.now.advanced(by: .seconds(5))
+        var visible: String
+        repeat {
+            visible = try await fixtureScreenText(window).map(\.text).joined(separator: " ")
+            if labels.allSatisfy(visible.contains) { return visible }
+            try await Task.sleep(for: .milliseconds(50))
+        } while ContinuousClock.now < limit
+        XCTFail("Expected \(labels) on the library screen. Observed \(visible)")
+        return visible
     }
 
     private func reader(_ topic: OfflineTopic, store: OfflineTopicStore) throws -> UIWindow {
