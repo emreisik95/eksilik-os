@@ -873,7 +873,7 @@ private struct Harness {
             "signed-out settings should offer login without account-only actions"
         )
         expect(
-            signedOut.first(where: { $0.kind == .about })?.items == [.privacyPolicy, .support],
+            signedOut.first(where: { $0.kind == .about })?.items == [.feedback, .privacyPolicy, .support],
             "privacy and support should always be reachable"
         )
 

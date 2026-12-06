@@ -4,6 +4,7 @@ struct DebeView: View {
     @StateObject private var viewModel = DebeViewModel()
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var preferences: UserPreferences
+    var opensEntries = false
 
     var body: some View {
         Group {
@@ -27,27 +28,22 @@ struct DebeView: View {
             LazyVStack(spacing: 0) {
                 ForEach(viewModel.entries) { entry in
                     VStack(alignment: .leading, spacing: 0) {
-                        // Title row - tap to expand/collapse
-                        Button {
-                            Task { await viewModel.toggle(entry) }
-                        } label: {
-                            HStack {
-                                Text(entry.topicTitle)
-                                    .font(preferences.readingFont.font(size: CGFloat(preferences.selectedFontSize)))
-                                    .foregroundColor(themeManager.current.labelColor)
-                                    .multilineTextAlignment(.leading)
-                                Spacer()
-                                Image(systemName: entry.isExpanded ? "chevron.up" : "chevron.down")
-                                    .font(.caption)
-                                    .foregroundColor(.gray)
+                        if opensEntries {
+                            RouteLink(route: .entryById(id: entry.id)) {
+                                titleRow(entry, chevron: "chevron.right")
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
+                            .buttonStyle(.plain)
+                        } else {
+                            Button {
+                                Task { await viewModel.toggle(entry) }
+                            } label: {
+                                titleRow(entry, chevron: entry.isExpanded ? "chevron.up" : "chevron.down")
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
 
                         // Expanded content
-                        if entry.isExpanded {
+                        if !opensEntries, entry.isExpanded {
                             VStack(alignment: .leading, spacing: 8) {
                                 if let content = entry.parsedContent {
                                     EntryTextView(attributedText: content)
@@ -72,7 +68,7 @@ struct DebeView: View {
                                 }
 
                                 // Navigate to full topic
-                                NavigationLink(value: Route.entryById(id: entry.id)) {
+                                RouteLink(route: .entryById(id: entry.id)) {
                                     Text("basliga git →")
                                         .font(.caption)
                                         .foregroundColor(themeManager.current.accentColor)
@@ -87,5 +83,21 @@ struct DebeView: View {
                 }
             }
         }
+    }
+
+    private func titleRow(_ entry: DebeEntry, chevron: String) -> some View {
+        HStack {
+            Text(entry.topicTitle)
+                .font(preferences.readingFont.font(size: CGFloat(preferences.selectedFontSize)))
+                .foregroundColor(themeManager.current.labelColor)
+                .multilineTextAlignment(.leading)
+            Spacer()
+            Image(systemName: chevron)
+                .font(.caption)
+                .foregroundColor(.gray)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
     }
 }

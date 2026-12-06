@@ -12,7 +12,6 @@ struct ThemeEditorPreview: View {
 
     @EnvironmentObject private var preferences: UserPreferences
     @StateObject private var previewManager: ThemeManager
-    @StateObject private var navigation = NavigationCoordinator()
     @State private var entryContent: NSAttributedString?
 
     init(
@@ -51,7 +50,6 @@ struct ThemeEditorPreview: View {
         }
         .background(palette.backgroundColor)
         .environmentObject(previewManager)
-        .environmentObject(navigation)
         .environment(\.colorScheme, palette.colorScheme)
         .onChange(of: palette) { newPalette in
             previewManager.applyPreview(newPalette)
@@ -135,6 +133,7 @@ struct ThemeEditorPreview: View {
             EntryRowView(
                 entry: Self.sampleEntry(content: entryContent),
                 isEven: true,
+                onNavigate: { _ in },
                 onFavorite: {},
                 onUpvote: {},
                 onDownvote: {},

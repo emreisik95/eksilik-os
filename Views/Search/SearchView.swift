@@ -2,13 +2,13 @@ import SwiftUI
 
 struct SearchView: View {
     @StateObject private var viewModel = SearchViewModel()
-    @State private var navigationPath = NavigationPath()
+    @StateObject private var navigation = NavigationCoordinator()
     @FocusState private var isSearchFocused: Bool
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var session: SessionManager
 
     var body: some View {
-        NavigationStack(path: $navigationPath) {
+        RouteNavigationSplitView(coordinator: navigation) {
             VStack(spacing: 0) {
                 searchHeader
                 Divider().overlay(themeManager.current.separatorColor)
@@ -18,11 +18,10 @@ struct SearchView: View {
             .background(themeManager.current.backgroundColor.ignoresSafeArea())
             .navigationTitle(L10n.Search.title)
             .navigationBarTitleDisplayMode(.large)
-            .navigationDestination(for: Route.self) { route in
-                destinationView(for: route)
-            }
             .task { await viewModel.loadChannels() }
             .onChange(of: viewModel.query) { _ in viewModel.search() }
+        } detail: {
+            EmptyStateView(message: "bir başlık, entry veya yazar seç")
         }
     }
 }
@@ -194,7 +193,7 @@ private extension SearchView {
                     SearchSectionHeader(title: L10n.Search.topics, count: viewModel.titles.count)
 
                     ForEach(viewModel.titles, id: \.self) { title in
-                        NavigationLink(value: Route.entryList(
+                        RouteLink(route: .entryList(
                             link: title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title,
                             title: title
                         )) {
@@ -209,7 +208,7 @@ private extension SearchView {
                         .padding(.top, viewModel.titles.isEmpty ? 0 : 12)
 
                     ForEach(viewModel.nicks, id: \.self) { nick in
-                        NavigationLink(value: Route.profile(username: nick)) {
+                        RouteLink(route: .profile(username: nick)) {
                             resultRow(title: nick, subtitle: "profili aç", icon: "person.crop.circle.fill")
                         }
                         .buttonStyle(.plain)
@@ -256,7 +255,7 @@ private extension SearchView {
 
     private func channelRow(_ channel: Channel) -> some View {
         HStack(spacing: 10) {
-            NavigationLink(value: Route.topicList(link: channel.link, title: channel.name)) {
+            RouteLink(route: .topicList(link: channel.link, title: channel.name)) {
                 HStack(spacing: 12) {
                     Text(channel.name.prefix(1) == "#" ? String(channel.name.prefix(2)) : "#")
                         .font(.headline)
@@ -369,6 +368,6 @@ private extension SearchView {
     private func openResolvedQuery() {
         guard let route = viewModel.resolveQuery() else { return }
         isSearchFocused = false
-        navigationPath.append(route)
+        navigation.show(route)
     }
 }

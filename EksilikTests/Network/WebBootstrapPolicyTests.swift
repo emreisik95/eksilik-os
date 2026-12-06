@@ -1,7 +1,18 @@
 import XCTest
+import WebKit
 @testable import EksilikApp
 
 final class WebBootstrapPolicyTests: XCTestCase {
+    @MainActor
+    func testBrowserUsesNativeIdentityAndSharedWebsiteData() {
+        let webView = EksiWebBrowser.makeWebView()
+
+        XCTAssertTrue(webView.customUserAgent?.isEmpty ?? true)
+        XCTAssertTrue(webView.configuration.websiteDataStore === WKWebsiteDataStore.default())
+        XCTAssertEqual(webView.configuration.defaultWebpagePreferences.preferredContentMode, .mobile)
+        XCTAssertTrue(webView.configuration.defaultWebpagePreferences.allowsContentJavaScript)
+    }
+
     func testTurkishCloudflareChallengeDoesNotCompleteBootstrap() {
         XCTAssertFalse(WebBootstrapPolicy.shouldComplete(
             statusCode: 403,

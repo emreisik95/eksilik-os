@@ -8,6 +8,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     let entry: Entry
     let isEven: Bool
     let styleOverride: EntryLayoutStyle?
+    private let onNavigate: @MainActor (Route) -> Void
     let onFavorite: () -> Void
     let onUpvote: () -> Void
     let onDownvote: () -> Void
@@ -15,7 +16,6 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
 
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var session: SessionManager
-    @EnvironmentObject var nav: NavigationCoordinator
     @EnvironmentObject var preferences: UserPreferences
     @ScaledMetric(relativeTo: .body) private var systemSpacingScale: CGFloat = 1
     @State private var showActions = false
@@ -26,6 +26,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
         entry: Entry,
         isEven: Bool,
         styleOverride: EntryLayoutStyle? = nil,
+        onNavigate: @escaping @MainActor (Route) -> Void,
         onFavorite: @escaping () -> Void,
         onUpvote: @escaping () -> Void,
         onDownvote: @escaping () -> Void,
@@ -34,6 +35,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
         self.entry = entry
         self.isEven = isEven
         self.styleOverride = styleOverride
+        self.onNavigate = onNavigate
         self.onFavorite = onFavorite
         self.onUpvote = onUpvote
         self.onDownvote = onDownvote
@@ -119,7 +121,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             }
             .onChange(of: pendingRoute) { route in
                 if let route {
-                    nav.push(route)
+                    onNavigate(route)
                     pendingRoute = nil
                 }
             }
@@ -429,11 +431,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             EntryTextView(
                 attributedText: entry.parsedContent,
                 onInternalLink: { link in
-                    guard let route = resolveInternalLink(link) else { return }
-                    Task { @MainActor in
-                        await Task.yield()
-                        nav.push(route)
-                    }
+                    Task { await openInternalLink(link) }
                 },
                 onImageLink: { imageURL in
                     onOpenImages([imageURL], 0)
@@ -541,9 +539,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private var authorButton: some View {
-        Button {
-            nav.push(Route.profile(username: entry.author.nick))
-        } label: {
+        Button(action: openAuthor) {
             HStack(spacing: presentation.showsAvatar ? scaled(8) : 0) {
                 if presentation.showsAvatar, let avatarURL = entry.author.avatarURL {
                     CachedRemoteImage(url: avatarURL)
@@ -570,9 +566,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private func authorNameButton(font: Font) -> some View {
-        Button {
-            nav.push(Route.profile(username: entry.author.nick))
-        } label: {
+        Button(action: openAuthor) {
             Text(entry.author.nick)
                 .font(font)
                 .foregroundColor(themeManager.current.accentColor)
@@ -583,9 +577,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private func avatarOnlyButton(size: CGFloat) -> some View {
-        Button {
-            nav.push(Route.profile(username: entry.author.nick))
-        } label: {
+        Button(action: openAuthor) {
             entryAvatar(size: size)
         }
         .buttonStyle(.plain)
@@ -593,6 +585,10 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             width: max(size, minimumActionTarget),
             height: max(size, minimumActionTarget)
         )
+    }
+
+    func openAuthor() {
+        onNavigate(.profile(username: entry.author.nick))
     }
 
     private func scaledAvatar(_ size: CGFloat) -> CGFloat {
@@ -843,6 +839,12 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
 
     private var actionIconSize: CGFloat {
         scaled(presentation.actionStyle == .compact ? 16 : 17)
+    }
+
+    func openInternalLink(_ link: String) async {
+        guard let route = resolveInternalLink(link) else { return }
+        await Task.yield()
+        onNavigate(route)
     }
 
     private func resolveInternalLink(_ link: String) -> Route? {

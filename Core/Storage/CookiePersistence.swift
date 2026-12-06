@@ -4,10 +4,10 @@ import WebKit
 enum CookiePersistence {
     private static let key = "persistedCookies_v2"
 
-    /// Save all eksisozluk cookies to UserDefaults using simple codable format
+    /// Save the site's session cookies to the Keychain.
     static func save() {
         guard let siteURL = URL(string: "https://eksisozluk.com"),
-              let cookies = HTTPCookieStorage.shared.cookies(for: siteURL),
+              let cookies = HTTPCookieStorage.shared.cookies(for: siteURL)?.filter(shouldMirror),
               !cookies.isEmpty else { return }
 
         let dicts: [[String: String]] = cookies.compactMap { cookie in
@@ -51,7 +51,7 @@ enum CookiePersistence {
             }
             if dict["secure"] == "1" { props[.secure] = "TRUE" }
 
-            if let cookie = HTTPCookie(properties: props) {
+            if let cookie = HTTPCookie(properties: props), shouldMirror(cookie) {
                 HTTPCookieStorage.shared.setCookie(cookie)
                 count += 1
             }
@@ -88,7 +88,11 @@ enum CookiePersistence {
     @MainActor
     static func syncFromWebView() async {
         let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
-        for cookie in cookies {
+        saveBrowserCookies(cookies)
+    }
+
+    static func saveBrowserCookies(_ cookies: [HTTPCookie]) {
+        for cookie in cookies where shouldMirror(cookie) {
             HTTPCookieStorage.shared.setCookie(cookie)
         }
         save()
@@ -100,9 +104,14 @@ enum CookiePersistence {
         guard let siteURL = URL(string: "https://eksisozluk.com"),
               let cookies = HTTPCookieStorage.shared.cookies(for: siteURL) else { return }
         let store = WKWebsiteDataStore.default().httpCookieStore
-        for cookie in cookies {
+        for cookie in cookies where shouldMirror(cookie) {
             await store.setCookie(cookie)
         }
+    }
+
+    static func shouldMirror(_ cookie: HTTPCookie) -> Bool {
+        // Cloudflare manages clearance in the browser that completed verification.
+        cookie.name != "cf_clearance"
     }
 
     private static func persistedData() -> Data? {

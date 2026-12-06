@@ -6,6 +6,7 @@ struct EntryListView: View {
     @EnvironmentObject var preferences: UserPreferences
     @StateObject private var viewModel: EntryListViewModel
     let title: String
+    private let onNavigate: @MainActor (Route) -> Void
     @State private var showSearchAlert = false
     @State private var searchKeywords = ""
     @State private var showDownloadOptions = false
@@ -14,9 +15,10 @@ struct EntryListView: View {
     @AppStorage(EntryListChromePolicy.filterSwipeOnboardingStorageKey)
     private var hasSeenFilterSwipeOnboarding = false
 
-    init(link: String, title: String) {
+    init(link: String, title: String, onNavigate: @escaping @MainActor (Route) -> Void) {
         _viewModel = StateObject(wrappedValue: EntryListViewModel(link: link))
         self.title = title
+        self.onNavigate = onNavigate
     }
 
     var body: some View {
@@ -53,6 +55,7 @@ struct EntryListView: View {
                         EntryRowView(
                             entry: entry,
                             isEven: index % 2 == 0,
+                            onNavigate: onNavigate,
                             onFavorite: { Task { await viewModel.toggleFavorite(for: entry) } },
                             onUpvote: { Task { await viewModel.vote(for: entry, rate: 1) } },
                             onDownvote: { Task { await viewModel.vote(for: entry, rate: -1) } },
@@ -104,7 +107,6 @@ struct EntryListView: View {
                     .foregroundColor(themeManager.current.labelColor)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: UIScreen.main.bounds.width - 160)
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
@@ -115,18 +117,19 @@ struct EntryListView: View {
                 .accessibilityLabel("başlığı çevrimdışı indir")
             }
             if session.isLoggedIn {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    HStack(spacing: 16) {
-                        Button {
-                            Task { await viewModel.toggleTracking() }
-                        } label: {
-                            Image(systemName: viewModel.isTracked ? "bell.fill" : "bell")
-                                .foregroundColor(viewModel.isTracked ? themeManager.current.accentColor : .gray)
-                        }
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    Button {
+                        Task { await viewModel.toggleTracking() }
+                    } label: {
+                        Label(
+                            viewModel.isTracked ? "takibi bırak" : "başlığı takip et",
+                            systemImage: viewModel.isTracked ? "bell.fill" : "bell"
+                        )
+                        .foregroundColor(viewModel.isTracked ? themeManager.current.accentColor : .gray)
+                    }
 
-                        NavigationLink(value: Route.composeEntry(topicLink: viewModel.topicLink)) {
-                            Image(systemName: "square.and.pencil")
-                        }
+                    NavigationLink(value: Route.composeEntry(topicLink: viewModel.topicLink)) {
+                        Label("entry yaz", systemImage: "square.and.pencil")
                     }
                 }
             }

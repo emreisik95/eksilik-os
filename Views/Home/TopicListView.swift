@@ -47,7 +47,7 @@ struct TopicListContentView: View {
     private var topicList: some View {
         List {
             ForEach(Array(viewModel.topics.enumerated()), id: \.element.id) { index, topic in
-                NavigationLink(value: Route.entryList(link: topic.link, title: topic.title)) {
+                RouteLink(route: .entryList(link: topic.link, title: topic.title)) {
                     TopicRowView(topic: topic, isEven: index % 2 == 0)
                 }
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
@@ -96,17 +96,17 @@ struct TopicListContentView: View {
     }
 }
 
-@ViewBuilder
+@MainActor @ViewBuilder
 // swiftlint:disable:next cyclomatic_complexity function_body_length
-func destinationView(for route: Route) -> some View {
+func destinationView(for route: Route, onNavigate: @escaping @MainActor (Route) -> Void) -> some View {
     Group {
         switch route {
         case .topicList(let link, let title):
             ChannelTopicListView(link: link, title: title)
         case .entryList(let link, let title):
-            EntryListView(link: link, title: title)
+            EntryListView(link: link, title: title, onNavigate: onNavigate)
         case .entryById(let id):
-            EntryListView(link: "entry/\(id)", title: "")
+            EntryListView(link: "entry/\(id)", title: "", onNavigate: onNavigate)
         case .topicFeed(let source):
             switch source {
             case "gundem":
@@ -126,6 +126,8 @@ func destinationView(for route: Route) -> some View {
             }
         case .profile(let username):
             ProfileView(username: username)
+        case .profileConnections(let path, let title):
+            ProfileConnectionsView(path: path, title: title)
         case .messageList:
             MessageListView()
         case .composeEntry(let link):

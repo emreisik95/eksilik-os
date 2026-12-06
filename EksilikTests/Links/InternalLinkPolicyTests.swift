@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import EksilikApp
 
 final class InternalLinkPolicyTests: XCTestCase {
@@ -48,5 +49,53 @@ final class InternalLinkPolicyTests: XCTestCase {
         XCTAssertNil(InternalLinkPolicy.destination(for: "https://example.com/entry/123"))
         XCTAssertNil(InternalLinkPolicy.destination(for: "//example.com/entry/123"))
         XCTAssertNil(InternalLinkPolicy.destination(for: "/entry/not-a-number"))
+    }
+
+    @MainActor
+    func testSidebarSelectionReplacesDetailNavigationHistory() {
+        let coordinator = NavigationCoordinator()
+        coordinator.show(.entryById(id: "123"))
+        coordinator.push(.profile(username: "ornek yazar"))
+        XCTAssertEqual(coordinator.path.count, 2)
+
+        let anotherEntry = Route.entryById(id: "456")
+        coordinator.show(anotherEntry)
+
+        XCTAssertEqual(coordinator.path, NavigationPath([anotherEntry]))
+    }
+
+    @MainActor
+    func testEntryRowRoutesAuthorAndBkzThroughTheOwningStack() async {
+        let author = Author(id: "42", nick: "ornek yazar")
+        let entry = Entry(
+            id: "123",
+            contentHTML: "örnek entry",
+            author: author,
+            date: "",
+            favoriteCount: 0,
+            isFavorited: false,
+            voteState: .none,
+            authorId: author.id,
+            imageURLs: []
+        )
+        var routes = [Route]()
+        let row = EntryRowView(
+            entry: entry,
+            isEven: true,
+            onNavigate: { routes.append($0) },
+            onFavorite: {},
+            onUpvote: {},
+            onDownvote: {},
+            onOpenImages: { _, _ in }
+        )
+
+        row.openAuthor()
+        await row.openInternalLink("/?q=swift+ios")
+        await row.openInternalLink("https://example.com/entry/123")
+
+        XCTAssertEqual(routes, [
+            .profile(username: "ornek yazar"),
+            .entryList(link: "?q=swift%20ios", title: "swift ios"),
+        ])
     }
 }

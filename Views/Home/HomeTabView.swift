@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeTabView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject private var session: SessionManager
     @EnvironmentObject var preferences: UserPreferences
@@ -33,11 +34,11 @@ struct HomeTabView: View {
     }()
 
     var body: some View {
-        NavigationStack(path: $nav.path) {
+        RouteNavigationSplitView(coordinator: nav) {
             ZStack(alignment: .leading) {
                 mainSurface
 
-                if preferences.homeNavigationStyle == .sidebar, isSidebarOpen {
+                if horizontalSizeClass != .regular, preferences.homeNavigationStyle == .sidebar, isSidebarOpen {
                     sidebarOverlay
                         .transition(.opacity)
                         .zIndex(2)
@@ -48,7 +49,7 @@ struct HomeTabView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    if preferences.homeNavigationStyle == .sidebar {
+                    if horizontalSizeClass != .regular, preferences.homeNavigationStyle == .sidebar {
                         Button {
                             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                                 isSidebarOpen.toggle()
@@ -61,11 +62,9 @@ struct HomeTabView: View {
                     }
                 }
             }
-            .navigationDestination(for: Route.self) { route in
-                destinationView(for: route)
-            }
+        } detail: {
+            EmptyStateView(message: "okumak için bir başlık seç")
         }
-        .environmentObject(nav)
         .onAppear {
             ensureValidSelection()
             consumePendingDeepLink()
@@ -95,8 +94,7 @@ struct HomeTabView: View {
     private func consumePendingDeepLink() {
         guard deepLinkRouter.selectedMainTab == .home,
               let route = deepLinkRouter.consumeRoute() else { return }
-        nav.popToRoot()
-        nav.push(route)
+        nav.show(route)
     }
 
     private func resetToGundem() {
@@ -109,8 +107,12 @@ struct HomeTabView: View {
     }
 
     private var mainSurface: some View {
-        VStack(spacing: 0) {
-            if preferences.homeNavigationStyle == .topRail {
+        let usesColumns = horizontalSizeClass == .regular
+
+        return VStack(spacing: 0) {
+            if usesColumns {
+                columnSectionPicker
+            } else if preferences.homeNavigationStyle == .topRail {
                 topRail
             }
 
@@ -122,21 +124,21 @@ struct HomeTabView: View {
                 .contentShape(Rectangle())
                 .simultaneousGesture(tabSwipeGesture)
 
-            if preferences.homeNavigationStyle == .classicBottom {
+            if !usesColumns, preferences.homeNavigationStyle == .classicBottom {
                 classicBottomBar
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             switch preferences.homeNavigationStyle {
-            case .floatingDock:
+            case .floatingDock where !usesColumns:
                 floatingDock
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-            case .menuLauncher:
+            case .menuLauncher where !usesColumns:
                 menuLauncher
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-            case .classicBottom, .topRail, .sidebar:
+            default:
                 EmptyView()
             }
         }
@@ -145,7 +147,7 @@ struct HomeTabView: View {
     @ViewBuilder
     private var tabContent: some View {
         if selectedTab == .debe {
-            DebeView().id(selectedTab)
+            DebeView(opensEntries: horizontalSizeClass == .regular).id(selectedTab)
         } else if selectedTab == .eksiSeyler {
             SeylerFeedView().id(selectedTab)
         } else if selectedTab == .following {

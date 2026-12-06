@@ -50,6 +50,17 @@
                ReferencedContainer = "container:EksilikApp.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "008D7CC1A79AABB3ACA01C45"
+               BuildableName = "EksilikUITests.xctest"
+               BlueprintName = "EksilikUITests"
+               ReferencedContainer = "container:EksilikApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

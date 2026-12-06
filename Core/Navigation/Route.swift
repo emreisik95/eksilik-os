@@ -6,6 +6,7 @@ enum Route: Hashable {
     case entryById(id: String)
     case topicFeed(source: String)
     case profile(username: String)
+    case profileConnections(path: String, title: String)
     case messageList
     case messageThread(link: String, title: String)
     case seylerArticle(url: String, title: String)

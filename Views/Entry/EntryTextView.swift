@@ -40,7 +40,7 @@ struct EntryTextView: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
-        let width = proposal.width ?? UIScreen.main.bounds.width
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
         let size = uiView.sizeThatFits(CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
         return CGSize(width: width, height: size.height)
     }
@@ -80,14 +80,12 @@ struct EntryTextView: UIViewRepresentable {
                     UIApplication.shared.open(
                         URL,
                         options: [.universalLinksOnly: true]
-                    ) { [weak self] opened in
-                        guard !opened else { return }
-                        DispatchQueue.main.async {
-                            self?.presentInAppBrowser(URL)
-                        }
+                    ) { [weak self, weak textView] opened in
+                        guard !opened, let textView else { return }
+                        self?.presentInAppBrowser(URL, from: textView)
                     }
                 } else {
-                    presentInAppBrowser(URL)
+                    presentInAppBrowser(URL, from: textView)
                 }
                 return false
             }
@@ -95,15 +93,9 @@ struct EntryTextView: UIViewRepresentable {
             return true
         }
 
-        private func presentInAppBrowser(_ url: URL) {
-            let safari = SFSafariViewController(url: url)
-            guard let windowScene = UIApplication.shared.connectedScenes
-                .compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive }),
-                  let root = windowScene.windows.first(where: \.isKeyWindow)?.rootViewController else {
-                return
-            }
-            root.present(safari, animated: true)
+        private func presentInAppBrowser(_ url: URL, from textView: UITextView) {
+            guard let root = textView.window?.rootViewController else { return }
+            root.present(SFSafariViewController(url: url), animated: true)
         }
     }
 }

@@ -78,7 +78,7 @@ struct SeylerFeedView: View {
         ScrollView {
             LazyVStack(spacing: 14) {
                 ForEach(Array(viewModel.stories.enumerated()), id: \.element.id) { index, story in
-                    NavigationLink(value: Route.seylerArticle(
+                    RouteLink(route: .seylerArticle(
                         url: story.url.absoluteString,
                         title: story.title
                     )) {

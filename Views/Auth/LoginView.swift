@@ -19,11 +19,8 @@ struct LoginWebView: UIViewRepresentable {
     let onLoginSuccess: (_ username: String?) -> Void
 
     func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let webView = EksiWebBrowser.makeWebView()
         webView.navigationDelegate = context.coordinator
-        webView.customUserAgent = EksiRouter.defaultHeaders["User-Agent"]
 
         Task { @MainActor in
             CookiePersistence.restore()
@@ -72,10 +69,7 @@ struct LoginWebView: UIViewRepresentable {
                 let hasAuthCookie = LoginFlowPolicy.hasAuthCookie(in: cookies)
                 guard hasAuthCookie else { return }
 
-                for cookie in cookies {
-                    HTTPCookieStorage.shared.setCookie(cookie)
-                }
-                CookiePersistence.save()
+                CookiePersistence.saveBrowserCookies(cookies)
 
                 let completion = LoginFlowPolicy.Completion.authenticated(username: username)
                 if LoginFlowPolicy.shouldRecoverUsername(

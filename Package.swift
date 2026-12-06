@@ -39,6 +39,7 @@ let package = Package(
                 "EksilikApp-Info.plist",
                 "EksilikApp.entitlements",
                 "EksilikTests",
+                "EksilikUITests",
                 "EksilikWidget",
                 "EksilikWidget-Info.plist",
                 "EksilikWidget.entitlements",

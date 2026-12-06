@@ -127,7 +127,6 @@ private struct EntryLayoutPreview: View {
 
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var preferences: UserPreferences
-    @StateObject private var navigation = NavigationCoordinator()
 
     private var sampleEntry: Entry {
         let paragraphStyle = NSMutableParagraphStyle()
@@ -162,12 +161,12 @@ private struct EntryLayoutPreview: View {
             entry: sampleEntry,
             isEven: true,
             styleOverride: style,
+            onNavigate: { _ in },
             onFavorite: {},
             onUpvote: {},
             onDownvote: {},
             onOpenImages: { _, _ in }
         )
-        .environmentObject(navigation)
         .allowsHitTesting(false)
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
