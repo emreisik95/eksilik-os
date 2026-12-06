@@ -98,14 +98,28 @@ final class HomeNavigationUITests: XCTestCase {
         case "menü başlatıcı":
             let menu = app.buttons["tüm sekmeler"]
             XCTAssertTrue(menu.waitForExistence(timeout: 5))
-            menu.tap()
+            app.tapVisibleMenu(menu)
             today.tap()
-            menu.tap()
+            app.tapVisibleMenu(menu)
             agenda.tap()
         default:
             XCTFail("Unknown navigation style " + style)
         }
         let loaded = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", story)).firstMatch
         XCTAssertTrue(loaded.waitForExistence(timeout: 10), style)
+    }
+}
+
+extension XCUIApplication {
+    func tapVisibleMenu(_ menu: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        // Some iOS versions expose a labelled SwiftUI Menu as a wrapper around its native button.
+        let bounds = menu.frame
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        guard !bounds.isEmpty, frame.contains(center) else {
+            return XCTFail("Menu is outside the app window: \(menu)", file: file, line: line)
+        }
+        coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: center.x - frame.minX, dy: center.y - frame.minY))
+            .tap()
     }
 }

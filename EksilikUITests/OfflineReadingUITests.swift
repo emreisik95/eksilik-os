@@ -29,8 +29,10 @@ final class OfflineReadingUITests: XCTestCase {
             self.openLibraryFromColdStart(app)
             let actions = app.buttons[server.title + " indirme seçenekleri"]
             if actions.waitForExistence(timeout: 3) {
-                actions.tap()
-                app.buttons["sil"].tap()
+                app.tapVisibleMenu(actions)
+                let delete = app.buttons["sil"]
+                XCTAssertTrue(delete.waitForExistence(timeout: 5))
+                delete.tap()
                 let absent = NSPredicate(format: "exists == false")
                 let removed = XCTNSPredicateExpectation(predicate: absent, object: actions)
                 XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)

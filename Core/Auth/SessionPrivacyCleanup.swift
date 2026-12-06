@@ -5,9 +5,9 @@ enum SessionPrivacyCleanup {
     static func perform() {
         perform(
             clearCookies: {
-                CookiePersistence.clear()
+                CookiePersistence.shared.clear()
                 Task { @MainActor in
-                    await CookiePersistence.clearWebViewCookies()
+                    await CookiePersistence.shared.clearWebViewCookies()
                 }
             },
             clearDrafts: { EntryDraftStore.shared.clearAll() },

@@ -320,6 +320,7 @@ private struct EntryFormatPromptSheet: View {
             }
 
             TextField(kind.placeholder, text: $value, axis: .vertical)
+                .accessibilityIdentifier("entry.format.input")
                 .focused($isFocused)
                 .textInputAutocapitalization(kind == .link ? .never : .sentences)
                 .autocorrectionDisabled(kind == .link)

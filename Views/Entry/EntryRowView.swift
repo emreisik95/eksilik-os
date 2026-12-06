@@ -809,6 +809,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             }
             .buttonStyle(.plain)
             .frame(minWidth: max(48, minimumActionTarget), minHeight: actionHeight)
+            .accessibilityLabel(L10n.Entry.shareLink)
 
             Button {
                 showActions = true
@@ -819,6 +820,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             }
             .buttonStyle(.plain)
             .frame(minWidth: max(48, minimumActionTarget), minHeight: actionHeight)
+            .accessibilityLabel("daha fazla")
         }
         .padding(.horizontal, presentation.actionStyle == .quiet
             ? CGFloat(metrics.horizontalPadding) * systemSpacingScale
