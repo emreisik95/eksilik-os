@@ -96,6 +96,14 @@ extension SettingsView {
             )
         case .logout:
             logoutRow
+        case .feedback:
+            navigationRow(
+                destination: FeedbackView(draft: $feedbackDraft),
+                icon: "envelope",
+                title: "geri bildirim",
+                subtitle: "geliştiriciye e-posta yaz"
+            )
+            .accessibilityIdentifier("settings.feedback")
         case .privacyPolicy:
             externalRow(
                 destination: SettingsProjectLink.privacyPolicy,

@@ -48,6 +48,7 @@ enum SettingsItem: String, Identifiable, Hashable, Sendable {
     case accountPreferences
     case trackingAndBlocks
     case logout
+    case feedback
     case privacyPolicy
     case support
     case server
@@ -87,7 +88,7 @@ enum SettingsPresentationPolicy {
             ),
             SettingsSectionDescriptor(
                 kind: .about,
-                items: [.privacyPolicy, .support]
+                items: [.feedback, .privacyPolicy, .support]
             ),
             SettingsSectionDescriptor(
                 kind: .advanced,

@@ -222,6 +222,21 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.tests
         SWIFT_VERSION: "5.9"
 
+  EksilikUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: EksilikUITests
+    dependencies:
+      - target: EksilikApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: EksilikApp
+        SWIFT_VERSION: "5.9"
+
 schemes:
   EksilikApp:
     build:
@@ -233,3 +248,4 @@ schemes:
       config: Debug
       targets:
         - EksilikTests
+        - EksilikUITests

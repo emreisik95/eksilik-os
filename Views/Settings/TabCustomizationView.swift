@@ -44,8 +44,10 @@ struct TabCustomizationView: View {
                                     : .secondary.opacity(0.45))
                         }
                         .frame(minHeight: 48)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityValue(isVisible(tab.id) ? "görünür" : "gizli")
                 }
                 .onMove(perform: moveTabs)
             } header: {

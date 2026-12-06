@@ -22,7 +22,7 @@ final class SettingsPresentationPolicyTests: XCTestCase {
                 .homeNavigation, .homeTabs,
                 .offlineLibrary, .blockedTopics,
                 .login,
-                .privacyPolicy, .support,
+                .feedback, .privacyPolicy, .support,
                 .server,
             ]
         )
@@ -33,7 +33,7 @@ final class SettingsPresentationPolicyTests: XCTestCase {
             let about = SettingsPresentationPolicy.sections(isLoggedIn: isLoggedIn)
                 .first(where: { $0.kind == .about })
 
-            XCTAssertEqual(about?.items, [.privacyPolicy, .support])
+            XCTAssertEqual(about?.items, [.feedback, .privacyPolicy, .support])
         }
     }
 
