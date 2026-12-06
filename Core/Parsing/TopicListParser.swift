@@ -19,17 +19,17 @@ struct TopicListParser {
             if elements.isEmpty { continue }
 
             for element in elements {
-                guard let text = element.text, let link = element["href"] else { continue }
+                guard let link = element["href"] else { continue }
 
                 let entryCount = element.at_css("small")?.text
                     ?? element.at_css(".detail")?.text
                     ?? ""
 
-                // Remove the small element content from the title
-                var title = text
-                if !entryCount.isEmpty {
-                    title = title.replacingOccurrences(of: entryCount, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-                }
+                // The count can also occur in the title (e.g. "formula 1").
+                let titleNodes = ".//text()[not(ancestor::small) and "
+                    + "not(ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' detail ')])]"
+                let title = element.xpath(titleNodes).compactMap(\.text).joined()
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
 
                 // Skip blocked topics
                 if let isBlocked = isBlocked, isBlocked(title) { continue }
