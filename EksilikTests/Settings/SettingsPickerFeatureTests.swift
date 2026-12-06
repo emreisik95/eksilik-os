@@ -15,19 +15,13 @@ final class SettingsPickerFeatureTests: XCTestCase {
             buttons[index].sendActions(for: .touchUpInside)
             XCTAssertEqual(preferences.homeNavigationStyle, style)
             XCTAssertEqual(UserPreferences(defaults: defaults).homeNavigationStyle, style)
-            try await Task.sleep(for: .milliseconds(280))
-            window.layoutIfNeeded()
-            // The live sample is 270 points high, immediately above the heading and grid.
-            let firstRow = buttons[0].convert(buttons[0].bounds, to: window).minY
-            let sample = CGRect(x: 24, y: firstRow - 328, width: window.bounds.width - 48, height: 270)
-            XCTAssertTrue(window.bounds.contains(sample), "Expected the live sample above the options")
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let image = UIGraphicsImageRenderer(size: sample.size, format: format).image { context in
-                context.cgContext.translateBy(x: -sample.minX, y: -sample.minY)
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }
-            previews.insert(try XCTUnwrap(image.pngData()))
+            let preview = HomeNavigationPreview(style: preferences.homeNavigationStyle)
+                .environmentObject(ThemeManager(previewPalette: AppTheme.dark.palette))
+                .frame(width: 342, height: 270)
+            let renderer = ImageRenderer(content: preview)
+            renderer.scale = 1
+            let image = try XCTUnwrap(renderer.uiImage?.pngData(), style.name)
+            XCTAssertTrue(previews.insert(image).inserted, "Preview matched an earlier style: " + style.name)
         }
         XCTAssertEqual(previews.count, HomeNavigationStyle.allCases.count)
     }

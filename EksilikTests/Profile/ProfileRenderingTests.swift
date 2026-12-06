@@ -99,9 +99,17 @@ final class ProfileRenderingTests: XCTestCase {
         defer { window.isHidden = true }
         window.layoutIfNeeded()
         await fulfillment(of: [loaded], timeout: 5)
-        await Task.yield()
-        host.view.layoutIfNeeded()
-        return try visibleText(in: host.view)
+        let expected = profileStatus == 500 ? "tekrar dene" : "forest archivist"
+        let limit = ContinuousClock.now.advanced(by: .seconds(5))
+        var lines: [Line]
+        repeat {
+            await Task.yield()
+            host.view.layoutIfNeeded()
+            lines = try visibleText(in: host.view)
+            if lines.contains(where: { $0.text.contains(expected) }) { return lines }
+            try await Task.sleep(for: .milliseconds(50))
+        } while ContinuousClock.now < limit
+        return lines
     }
 
     private func visibleText(in view: UIView) throws -> [Line] {

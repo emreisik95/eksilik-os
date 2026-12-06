@@ -59,6 +59,11 @@ final class HomeNavigationUITests: XCTestCase {
         reveal(option)
         option.tap()
         XCTAssertEqual(option.value as? String, "seçili", style)
+        let preview = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", style + " ana sayfa önizlemesi")
+        ).firstMatch
+        for _ in 0..<3 where !preview.exists { app.swipeDown() }
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), style)
     }
 
     private func exercise(_ style: String, story: String) throws {
