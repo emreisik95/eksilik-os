@@ -128,6 +128,25 @@ final class CookiePersistenceTests: XCTestCase {
         XCTAssertEqual(Set(injected.map { $0.domain + $0.path }), Set([nested, child].map { $0.domain + $0.path }))
     }
 
+    func testDeletingCurrentSitesSessionDoesNotDeleteAnotherConfiguredOriginsSavedSession() throws {
+        let host = "reader.example.test"
+        let scope = try fixture(host: host)
+        let otherURL = try XCTUnwrap(URL(string: "https://another.example.test"))
+        let other = CookiePersistence(
+            siteURL: otherURL, storage: scope.storage, defaults: scope.defaults, key: scope.key
+        )
+        let saved = try cookie("a", domain: "another.example.test")
+        other.saveBrowserCookies([saved])
+        scope.cookies.saveBrowserCookies([try cookie("a", domain: host)])
+        scope.cookies.saveBrowserCookies([])
+        scope.storage.deleteCookie(saved)
+        scope.cookies.restore()
+        XCTAssertFalse(scope.cookies.hasAuthCookies)
+        XCTAssertFalse(other.hasAuthCookies)
+        other.restore()
+        XCTAssertTrue(other.hasAuthCookies)
+    }
+
     @MainActor
     func testEmptyBrowserSnapshotErasesBothCredentialCopiesAndCannotRestoreTheFormerSession() async throws {
         let scope = try fixture(host: "reader.example.test")

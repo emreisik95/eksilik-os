@@ -18,12 +18,7 @@ struct CookiePersistence {
         self.key = key
     }
 
-    /// Save the site's session cookies to the Keychain.
-    func save() {
-        guard let siteURL,
-              let cookies = storage.cookies(for: siteURL)?.filter(shouldMirror),
-              !cookies.isEmpty else { return }
-
+    private func persist(_ cookies: [HTTPCookie]) {
         let dicts: [[String: String]] = cookies.map { cookie in
             var dict: [String: String] = [
                 "name": cookie.name,
@@ -39,7 +34,15 @@ struct CookiePersistence {
             return dict
         }
 
-        if let data = try? JSONEncoder().encode(dicts),
+        let previous = persistedData().flatMap { try? JSONDecoder().decode([[String: String]].self, from: $0) } ?? []
+        let otherSites = previous.filter { !belongsToSite(domain: $0["domain"] ?? ".eksisozluk.com") }
+        let records = otherSites + dicts
+        guard !records.isEmpty else {
+            KeychainHelper.delete(key: key)
+            defaults.removeObject(forKey: key)
+            return
+        }
+        if let data = try? JSONEncoder().encode(records),
            KeychainHelper.save(key: key, value: data.base64EncodedString()) {
             defaults.removeObject(forKey: key)
             print("🍪 Saved \(dicts.count) cookies")
@@ -75,8 +78,7 @@ struct CookiePersistence {
     }
 
     func clear() {
-        KeychainHelper.delete(key: key)
-        defaults.removeObject(forKey: key)
+        persist([])
         (storage.cookies ?? [])
             .filter(belongsToSite)
             .forEach(storage.deleteCookie)
@@ -107,19 +109,22 @@ struct CookiePersistence {
     }
 
     func saveBrowserCookies(_ cookies: [HTTPCookie]) {
-        for cookie in cookies where shouldMirror(cookie) {
-            storage.setCookie(cookie)
+        guard siteURL?.host != nil else { return }
+        let now = Date()
+        let snapshot = cookies.filter { shouldMirror($0) && ($0.expiresDate.map { $0 > now } ?? true) }
+        let current = Set(snapshot.map(Identifier.init))
+        for previous in storage.cookies ?? [] where shouldMirror(previous) && !current.contains(Identifier(previous)) {
+            storage.deleteCookie(previous)
         }
-        save()
+        snapshot.forEach(storage.setCookie)
+        persist(snapshot)
     }
 
     /// Inject cookies from HTTPCookieStorage into WKWebView and wait for completion
     @MainActor
     func injectIntoWebView(in dataStore: WKWebsiteDataStore? = nil) async {
-        guard let siteURL,
-              let cookies = storage.cookies(for: siteURL) else { return }
         let store = (dataStore ?? .default()).httpCookieStore
-        for cookie in cookies where shouldMirror(cookie) {
+        for cookie in storage.cookies ?? [] where shouldMirror(cookie) {
             await store.setCookie(cookie)
         }
     }
@@ -142,10 +147,24 @@ struct CookiePersistence {
         return legacyData
     }
 
-    private func belongsToSite(_ cookie: HTTPCookie) -> Bool {
+    private struct Identifier: Hashable {
+        let name: String
+        let domain: String
+        let path: String
+
+        init(_ cookie: HTTPCookie) {
+            name = cookie.name
+            domain = cookie.domain.lowercased()
+            path = cookie.path
+        }
+    }
+
+    private func belongsToSite(_ cookie: HTTPCookie) -> Bool { belongsToSite(domain: cookie.domain) }
+
+    private func belongsToSite(domain: String) -> Bool {
         guard let host = siteURL?.host?.lowercased(), !host.isEmpty else { return false }
         let root = host.hasSuffix(".eksisozluk.com") ? "eksisozluk.com" : host
-        let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        let domain = domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
         return domain == root || domain.hasSuffix("." + root)
     }
 }
