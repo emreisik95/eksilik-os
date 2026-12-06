@@ -8,6 +8,10 @@ struct ProfileConnectionsView: View {
         _viewModel = StateObject(wrappedValue: ProfileConnectionsViewModel(path: path, title: title))
     }
 
+    init(viewModel: ProfileConnectionsViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
+
     var body: some View {
         ZStack {
             themeManager.current.backgroundColor.ignoresSafeArea()

@@ -22,9 +22,12 @@ actor ImagePipeline {
     private let session: URLSession
     private var inFlight: [URL: Task<UIImage, Error>] = [:]
 
-    private init() {
+    init(session: URLSession = ImagePipeline.makeSession()) {
+        self.session = session
         memoryCache.totalCostLimit = 64 * 1024 * 1024
+    }
 
+    private static func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.default
         configuration.httpCookieStorage = HTTPCookieStorage.shared
         configuration.httpShouldSetCookies = true
@@ -36,7 +39,7 @@ actor ImagePipeline {
         configuration.requestCachePolicy = .returnCacheDataElseLoad
         configuration.timeoutIntervalForRequest = 30
         configuration.timeoutIntervalForResource = 60
-        session = URLSession(configuration: configuration)
+        return URLSession(configuration: configuration)
     }
 
     func image(for url: URL) async throws -> UIImage {

@@ -29,6 +29,7 @@ struct BlockedTopicsView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel(L10n.Settings.addFilterRule)
                 .foregroundColor(themeManager.current.accentColor)
             }
         }
@@ -52,6 +53,7 @@ struct BlockedTopicsView: View {
                 set: { _ in blockedStore.toggleRule(id: rule.id) }
             ))
             .labelsHidden()
+            .accessibilityLabel(rule.pattern)
             .tint(themeManager.current.accentColor)
 
             VStack(alignment: .leading, spacing: 4) {

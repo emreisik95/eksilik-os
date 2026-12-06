@@ -17,6 +17,11 @@ struct ProfileView: View {
         self.isRoot = isRoot
     }
 
+    init(viewModel: UserProfileViewModel, isRoot: Bool = false) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+        self.isRoot = isRoot
+    }
+
     var body: some View {
         Group {
             if isRoot {

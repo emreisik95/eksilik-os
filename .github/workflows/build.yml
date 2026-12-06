@@ -35,7 +35,9 @@ jobs:
         run: find .github/scripts -type f -name '*.sh' -print0 | xargs -0 shellcheck
 
       - name: Test coverage gate
-        run: bash .github/scripts/test_coverage_gate.sh
+        run: |
+          bash .github/scripts/test_coverage_gate.sh
+          ruby .github/scripts/test_source_coverage.rb
 
       - name: Test TDD contract
         run: bash .github/scripts/test_tdd_contract.sh
@@ -138,6 +140,7 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
             -derivedDataPath "$RUNNER_TEMP/EksilikDerivedData" \
             -resultBundlePath "$RESULT_BUNDLE" \
+            -parallel-testing-enabled NO \
             -enableCodeCoverage YES \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$BUILD_LOG"
@@ -149,9 +152,12 @@ jobs:
           xcrun xccov view --report --json \
             "$RUNNER_TEMP/EksilikTests.xcresult" \
             > "$RUNNER_TEMP/coverage.json"
+          xcrun xccov view --archive --json "$RUNNER_TEMP/EksilikTests.xcresult" > "$RUNNER_TEMP/lines.json"
+          ruby .github/scripts/report_source_coverage.rb "$RUNNER_TEMP/lines.json" > "$RUNNER_TEMP/source-coverage.json"
           bash .github/scripts/check_coverage.sh \
             "$RUNNER_TEMP/coverage.json" \
-            .github/coverage-baseline.json
+            .github/coverage-baseline.json \
+            "$RUNNER_TEMP/source-coverage.json"
 
       - name: Upload test diagnostics
         if: always()
@@ -161,6 +167,7 @@ jobs:
           path: |
             ${{ runner.temp }}/EksilikTests.xcresult
             ${{ runner.temp }}/coverage.json
+            ${{ runner.temp }}/source-coverage.json
             ${{ runner.temp }}/xcodebuild-test.log
           if-no-files-found: warn
           retention-days: 7

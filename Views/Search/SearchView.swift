@@ -119,7 +119,7 @@ private extension SearchView {
                 title: "arama tamamlanamadı",
                 detail: "bağlantıyı kontrol edip yeniden deneyebilirsin",
                 actionTitle: L10n.Common.retry,
-                action: viewModel.search
+                action: { viewModel.search() }
             )
         }
     }

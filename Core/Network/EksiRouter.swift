@@ -2,7 +2,9 @@ import Foundation
 
 struct EksiRouter {
     static var baseURL: String {
-        UserDefaults.standard.string(forKey: "baseURL") ?? "https://eksisozluk.com"
+        ProcessInfo.processInfo.environment["EKSI_BASE_URL"]
+            ?? UserDefaults.standard.string(forKey: "baseURL")
+            ?? "https://eksisozluk.com"
     }
 
     static let defaultHeaders: [String: String] = [

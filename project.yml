@@ -214,12 +214,31 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: EksilikTests
+        excludes:
+          - Widget/Extension
     dependencies:
       - target: EksilikApp
       - package: Kanna
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.tests
+        SWIFT_VERSION: "5.9"
+
+  EksilikWidgetTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: EksilikWidget
+        excludes:
+          - EksilikWidgetBundle.swift
+          - PrivacyInfo.xcprivacy
+      - path: Core/Widget
+      - path: EksilikTests/Widget/Extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.widgettests
+        GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.9"
 
   EksilikUITests:
@@ -246,6 +265,9 @@ schemes:
       config: Debug
     test:
       config: Debug
+      environmentVariables:
+        EKSI_BASE_URL: "http://127.0.0.1:1"
       targets:
         - EksilikTests
+        - EksilikWidgetTests
         - EksilikUITests

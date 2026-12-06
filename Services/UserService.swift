@@ -1,7 +1,11 @@
 import Foundation
 
 struct UserService {
-    private let client = HTTPClient.shared
+    private let client: HTTPClient
+
+    init(client: HTTPClient = .shared) {
+        self.client = client
+    }
 
     func fetchProfile(username: String) async throws -> UserProfile {
         let encoded = username.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? username
@@ -15,7 +19,9 @@ struct UserService {
         return profile
     }
 
-    func fetchProfileEntries(username: String, filter: String, page: Int = 1) async throws -> [UserProfile.ProfileEntry] {
+    func fetchProfileEntries(
+        username: String, filter: String, page: Int = 1
+    ) async throws -> [UserProfile.ProfileEntry] {
         let encoded = username.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? username
         let html = try await client.fetchHTML(for: .profileEntries(username: encoded, filter: filter, page: page))
         return UserProfileParser.parseProfileEntries(html: html)

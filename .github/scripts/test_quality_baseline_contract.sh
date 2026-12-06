@@ -57,6 +57,24 @@ if bash "$checker" "$coverage_base" "$(git -C "$coverage_repo" rev-parse HEAD)" 
 fi
 grep -Fq 'Coverage baseline may not decrease' "$fixture_root/lower-coverage.out"
 
+targets_repo="$fixture_root/targets"
+initialize_fixture "$targets_repo"
+cat > "$targets_repo/.github/coverage-baseline.json" <<'JSON'
+[{"target":"EksilikApp.app","minimumLineCoverage":20},{"target":"EksilikWidget.appex","minimumLineCoverage":40}]
+JSON
+git -C "$targets_repo" add .
+git -C "$targets_repo" commit -qm targets
+targets_base="$(git -C "$targets_repo" rev-parse HEAD)"
+write_baselines "$targets_repo" 90 '[]'
+git -C "$targets_repo" add .
+git -C "$targets_repo" commit -qm remove-widget
+if bash "$checker" "$targets_base" "$(git -C "$targets_repo" rev-parse HEAD)" "$targets_repo" \
+    > "$fixture_root/targets.out" 2>&1; then
+    echo "Expected removal of the widget target to fail even when the app threshold improves" >&2
+    exit 1
+fi
+grep -Fq 'Coverage baseline may not decrease or remove a target' "$fixture_root/targets.out"
+
 lint_repo="$fixture_root/add-lint"
 initialize_fixture "$lint_repo"
 lint_base="$(git -C "$lint_repo" rev-parse HEAD)"

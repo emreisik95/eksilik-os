@@ -8,9 +8,10 @@ final class ProfileConnectionsViewModel: ObservableObject {
 
     let path: String
     let title: String
-    private let userService = UserService()
+    private let userService: UserService
 
-    init(path: String, title: String) {
+    init(path: String, title: String, userService: UserService = UserService()) {
+        self.userService = userService
         self.path = path
         self.title = title
     }

@@ -12,11 +12,17 @@ final class SearchViewModel: ObservableObject {
     @Published var isLoadingChannels = false
     @Published var channelError: String?
 
-    private let searchService = SearchService()
-    private let client = HTTPClient.shared
+    private let searchService: SearchService
+    private let client: HTTPClient
     private var searchTask: Task<Void, Never>?
 
-    func search() {
+    init(client: HTTPClient = .shared) {
+        self.client = client
+        searchService = SearchService(client: client)
+    }
+
+    @discardableResult
+    func search() -> Task<Void, Never>? {
         searchTask?.cancel()
 
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -25,13 +31,14 @@ final class SearchViewModel: ObservableObject {
             nicks = []
             isSearching = false
             searchError = nil
-            return
+            return nil
         }
 
         let requestedQuery = normalizedQuery
         searchError = nil
+        isSearching = true
         searchTask = Task {
-            isSearching = true
+            guard !Task.isCancelled else { return }
             do {
                 let result = try await searchService.search(query: requestedQuery)
                 if !Task.isCancelled, currentNormalizedQuery == requestedQuery {
@@ -45,10 +52,11 @@ final class SearchViewModel: ObservableObject {
                     searchError = error.localizedDescription
                 }
             }
-            if currentNormalizedQuery == requestedQuery {
+            if !Task.isCancelled, currentNormalizedQuery == requestedQuery {
                 isSearching = false
             }
         }
+        return searchTask
     }
 
     func loadChannels() async {
@@ -67,14 +75,15 @@ final class SearchViewModel: ObservableObject {
     }
 
     func toggleFollow(channel: Channel) async {
-        guard let index = channels.firstIndex(where: { $0.id == channel.id }) else { return }
-        let endpoint: EksiEndpoint = channel.isFollowed
+        guard let current = channels.first(where: { $0.id == channel.id }) else { return }
+        let endpoint: EksiEndpoint = current.isFollowed
             ? .channelUnfollow(slug: channel.id)
             : .channelFollow(slug: channel.id)
         do {
             let csrfToken = SessionManager.shared.csrfToken
             try await client.post(endpoint: endpoint, body: ["name": channel.id], csrfToken: csrfToken)
-            channels[index].isFollowed.toggle()
+            guard let index = channels.firstIndex(where: { $0.id == current.id }) else { return }
+            channels[index].isFollowed = !current.isFollowed
         } catch {
             // silently fail
         }

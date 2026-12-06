@@ -20,9 +20,19 @@ final class OfflineLibraryViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var error: String?
 
-    private let store = OfflineTopicStore.shared
-    private let seylerStore = OfflineSeylerStore.shared
-    private let manager = OfflineDownloadManager.shared
+    private let store: OfflineTopicStore
+    private let seylerStore: OfflineSeylerStore
+    private let manager: OfflineDownloadManager
+
+    init(
+        store: OfflineTopicStore = .shared,
+        seylerStore: OfflineSeylerStore = .shared,
+        manager: OfflineDownloadManager = .shared
+    ) {
+        self.store = store
+        self.seylerStore = seylerStore
+        self.manager = manager
+    }
 
     func load() async {
         isLoading = true

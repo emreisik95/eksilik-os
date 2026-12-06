@@ -109,7 +109,6 @@ struct HomeNavigationStylePickerView: View {
                     )
             }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("\(style.name), \(style.summary)")
         .accessibilityValue(isSelected ? "seçili" : "")
     }

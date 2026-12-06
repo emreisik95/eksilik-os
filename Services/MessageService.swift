@@ -53,15 +53,18 @@ extension HTTPClient: MessageTransport {}
 struct MessageService: MessageSending {
     private let transport: MessageTransport
     private let observePage: (String) async -> Void
+    private let currentUsername: () async -> String?
     private let pauseBeforeRecheck: () async -> Void
 
     init(
         transport: MessageTransport = HTTPClient.shared,
         observePage: @escaping (String) async -> Void = { await SessionManager.shared.updateFromHTML($0) },
+        currentUsername: @escaping () async -> String? = { await SessionManager.shared.username },
         pauseBeforeRecheck: @escaping () async -> Void = { try? await Task.sleep(nanoseconds: 1_200_000_000) }
     ) {
         self.transport = transport
         self.observePage = observePage
+        self.currentUsername = currentUsername
         self.pauseBeforeRecheck = pauseBeforeRecheck
     }
 
@@ -83,7 +86,7 @@ struct MessageService: MessageSending {
 
     func fetchThread(id: String, participant: String) async throws -> [Message] {
         let html = try await transport.fetchHTML(for: .messageThread(id: id))
-        let currentUsername = await SessionManager.shared.username
+        let currentUsername = await currentUsername()
         await observePage(html)
         return MessageContentParser.parse(
             html: html,

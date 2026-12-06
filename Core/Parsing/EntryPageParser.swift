@@ -27,49 +27,7 @@ struct EntryPageParser {
             topicId = titleEl["data-id"] ?? ""
         }
 
-        // Parse entries
-        var entries: [Entry] = []
-        let entryItems = doc.css("ul[id^=entry-item-list] li")
-        let contents = doc.css("div[class^=content]")
-        let dates = doc.css("a[class^=entry-date permalink]")
-
-        for (index, item) in entryItems.enumerated() {
-            let favoriteCount = Int(item["data-favorite-count"] ?? "0") ?? 0
-            let isFavorited = item["data-isfavorite"] == "true"
-            let authorNick = item["data-author"] ?? ""
-            let authorId = item["data-author-id"] ?? ""
-
-            // Author avatar
-            var avatarURL: String?
-            if let img = item.at_css("img[src*=ekstat]"), let src = img["src"] {
-                avatarURL = src.hasPrefix("//") ? "https:\(src)" : src
-                // Skip default placeholder
-                if avatarURL?.contains("default-profile-picture") == true { avatarURL = nil }
-            }
-
-            let contentHTML = index < contents.count ? (contents[index].toHTML ?? "") : ""
-            let imageURLs = UserProfileParser.extractImageURLs(from: contentHTML)
-
-            var entryDate = ""
-            var entryId = ""
-            if index < dates.count {
-                entryDate = dates[index].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let href = dates[index]["href"] ?? ""
-                entryId = href.replacingOccurrences(of: "/entry/", with: "")
-            }
-
-            entries.append(Entry(
-                id: entryId,
-                contentHTML: contentHTML,
-                author: Author(id: authorId, nick: authorNick, avatarURL: avatarURL),
-                date: entryDate,
-                favoriteCount: favoriteCount,
-                isFavorited: isFavorited,
-                voteState: .none,
-                authorId: authorId,
-                imageURLs: imageURLs
-            ))
-        }
+        let entries = doc.css("ul[id^=entry-item-list] > li").map(parseEntry)
 
         // Parse "show all" links
         var showAllLinks: [(text: String, link: String)] = []
@@ -93,5 +51,57 @@ struct EntryPageParser {
             showAllLinks: showAllLinks,
             isTracked: isTracked
         )
+    }
+
+    private static func parseEntry(_ item: Kanna.XMLElement) -> Entry {
+        let favoriteCount = Int(item["data-favorite-count"] ?? "0") ?? 0
+        let isFavorited = item["data-isfavorite"] == "true"
+        let authorNick = item["data-author"] ?? ""
+        let authorId = item["data-author-id"] ?? ""
+
+        // Author avatar
+        var avatarURL: String?
+        if let img = item.at_css("img[src*=ekstat]"), let src = img["src"] {
+            avatarURL = src.hasPrefix("//") ? "https:\(src)" : src
+            // Skip default placeholder
+            if avatarURL?.contains("default-profile-picture") == true { avatarURL = nil }
+        }
+
+        let markup = EntryRowMarkup(item: item)
+        let imageURLs = UserProfileParser.extractImageURLs(from: markup.contentHTML)
+
+        return Entry(
+            id: markup.id,
+            contentHTML: markup.contentHTML,
+            author: Author(id: authorId, nick: authorNick, avatarURL: avatarURL),
+            date: markup.date,
+            favoriteCount: favoriteCount,
+            isFavorited: isFavorited,
+            voteState: .none,
+            authorId: authorId,
+            imageURLs: imageURLs
+        )
+    }
+}
+
+struct EntryRowMarkup {
+    let id: String
+    let date: String
+    let contentHTML: String
+
+    init(item: Kanna.XMLElement) {
+        var content = item.at_css("div[class^=content]")
+        var permalink = item.at_css("a[class^=entry-date permalink]")
+        let adjacentPermalink = "following-sibling::*[1][self::a[starts-with(@class, 'entry-date permalink')]]"
+        // Older single-entry pages place both fields immediately after the author list.
+        if content == nil, permalink == nil, item.at_xpath("../li[2]") == nil,
+           let sibling = item.at_xpath("../following-sibling::*[1][self::div[starts-with(@class, 'content')]]"),
+           let link = sibling.at_xpath(adjacentPermalink) {
+            content = sibling
+            permalink = link
+        }
+        contentHTML = content?.toHTML ?? ""
+        date = permalink?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        id = permalink?["href"]?.replacingOccurrences(of: "/entry/", with: "") ?? ""
     }
 }

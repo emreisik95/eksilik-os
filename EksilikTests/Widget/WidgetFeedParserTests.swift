@@ -17,6 +17,17 @@ final class WidgetFeedParserTests: XCTestCase {
         XCTAssertEqual(items[1].title, "ikinci başlık")
     }
 
+    func testMultilineCountBadgesPreserveDigitsInTheTitleAndSanitizeEmptyLabels() {
+        let html = """
+            <ul class='topic-list'><a href='/formula--1'>Formula <em>1</em><SMALL>
+            1</SMALL></a><a href='/blank'><small>9</small></a>
+            <a href='/season'>Season 2<small>  </small></a></ul>
+            """
+        let topics = WidgetFeedParser.parseTopics(html: html)
+        XCTAssertEqual(topics.map(\.title), ["Formula 1", "Season 2"])
+        XCTAssertEqual(topics.map(\.metadata), ["1", nil])
+    }
+
     func testDebeParserCreatesDirectEntryLinks() {
         let html = """
         <ul>

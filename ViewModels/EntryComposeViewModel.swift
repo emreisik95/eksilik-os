@@ -18,7 +18,7 @@ final class EntryComposeViewModel: ObservableObject {
     @Published private(set) var isFormReady = false
     @Published private(set) var lastDraftSavedAt: Date?
 
-    private let entryService = EntryService()
+    private let entryService: EntryService
     private let draftStore: EntryDraftStore
     private var token = ""
     private var formTitle = ""
@@ -33,7 +33,12 @@ final class EntryComposeViewModel: ObservableObject {
             && !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    init(topicLink: String, draftStore: EntryDraftStore = .shared) {
+    init(
+        topicLink: String,
+        draftStore: EntryDraftStore = .shared,
+        entryService: EntryService = EntryService()
+    ) {
+        self.entryService = entryService
         self.topicLink = topicLink
         self.draftStore = draftStore
         let draft = draftStore.load(for: topicLink) ?? ""

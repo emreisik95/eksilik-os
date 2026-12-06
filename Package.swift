@@ -25,6 +25,7 @@ let package = Package(
                 "Core/Images/ImagePipeline.swift",
                 "Core/Navigation",
                 "Core/Network/EksiRouter.swift",
+                "Core/Network/EksiWebBrowser.swift",
                 "Core/Network/HTTPClient.swift",
                 "Core/Network/NetworkError.swift",
                 "Core/Network/WebViewFetcher.swift",

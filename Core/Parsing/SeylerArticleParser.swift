@@ -11,7 +11,9 @@ enum SeylerArticleParser {
 
         let title = normalizedText(root.at_css("h1.content-title")?.text)
         let bodyElements = Array(root.css(".mashup-components > .content-block > .content-body"))
-        let blocks = bodyElements.flatMap(parseBody)
+        let blocks = bodyElements.flatMap { body in
+            body.children.flatMap { parseElement($0, sourceURL: sourceURL) }
+        }
         guard !title.isEmpty, !blocks.isEmpty else { return nil }
 
         let stats = root.at_css(".content-meta .meta-stats")
@@ -36,11 +38,7 @@ enum SeylerArticleParser {
         )
     }
 
-    private static func parseBody(_ body: Kanna.XMLElement) -> [SeylerArticleBlock] {
-        body.children.flatMap { parseElement($0) }
-    }
-
-    private static func parseElement(_ element: Kanna.XMLElement) -> [SeylerArticleBlock] {
+    private static func parseElement(_ element: Kanna.XMLElement, sourceURL: URL) -> [SeylerArticleBlock] {
         let tag = element.tagName?.lowercased() ?? ""
         let classNames = Set(element.className?.lowercased().split(separator: " ").map(String.init) ?? [])
 
@@ -58,11 +56,11 @@ enum SeylerArticleParser {
         case "ul", "ol":
             return listBlock(from: element)
         case "img":
-            return imageBlock(from: element)
+            return imageBlock(from: element, sourceURL: sourceURL)
         case "figure":
-            return figureBlock(from: element)
+            return figureBlock(from: element, sourceURL: sourceURL)
         default:
-            return containerBlocks(from: element, classNames: classNames)
+            return containerBlocks(from: element, classNames: classNames, sourceURL: sourceURL)
         }
     }
 
@@ -72,26 +70,27 @@ enum SeylerArticleParser {
         return [.list(items)]
     }
 
-    private static func figureBlock(from element: Kanna.XMLElement) -> [SeylerArticleBlock] {
+    private static func figureBlock(from element: Kanna.XMLElement, sourceURL: URL) -> [SeylerArticleBlock] {
         guard let image = element.at_css("img") else { return [] }
         let caption = normalizedText(element.at_css("figcaption")?.text).nilIfEmpty
             ?? normalizedText(image["alt"]).nilIfEmpty
-        guard let url = imageURL(from: image, sourceURL: SeylerEndpoint.baseURL) else { return [] }
+        guard let url = imageURL(from: image, sourceURL: sourceURL) else { return [] }
         return [.image(url: url, caption: caption)]
     }
 
     private static func containerBlocks(
         from element: Kanna.XMLElement,
-        classNames: Set<String>
+        classNames: Set<String>,
+        sourceURL: URL
     ) -> [SeylerArticleBlock] {
         if classNames.contains("medium-insert-images") {
-            return Array(element.css("figure")).flatMap { parseElement($0) }
+            return Array(element.css("figure")).flatMap { parseElement($0, sourceURL: sourceURL) }
         }
-        return element.children.flatMap { parseElement($0) }
+        return element.children.flatMap { parseElement($0, sourceURL: sourceURL) }
     }
 
-    private static func imageBlock(from image: Kanna.XMLElement) -> [SeylerArticleBlock] {
-        guard let url = imageURL(from: image, sourceURL: SeylerEndpoint.baseURL) else { return [] }
+    private static func imageBlock(from image: Kanna.XMLElement, sourceURL: URL) -> [SeylerArticleBlock] {
+        guard let url = imageURL(from: image, sourceURL: sourceURL) else { return [] }
         return [.image(url: url, caption: normalizedText(image["alt"]).nilIfEmpty)]
     }
 

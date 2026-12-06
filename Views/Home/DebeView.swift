@@ -1,10 +1,15 @@
 import SwiftUI
 
 struct DebeView: View {
-    @StateObject private var viewModel = DebeViewModel()
+    @StateObject private var viewModel: DebeViewModel
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var preferences: UserPreferences
-    var opensEntries = false
+    private let opensEntries: Bool
+
+    init(opensEntries: Bool = false, viewModel: DebeViewModel? = nil) {
+        self.opensEntries = opensEntries
+        _viewModel = StateObject(wrappedValue: viewModel ?? DebeViewModel())
+    }
 
     var body: some View {
         Group {

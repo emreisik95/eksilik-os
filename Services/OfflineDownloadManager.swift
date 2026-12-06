@@ -34,17 +34,43 @@ private struct OfflineTransferDescriptor: Codable {
     }
 }
 
-final class OfflineDownloadManager: NSObject, URLSessionDownloadDelegate, URLSessionDelegate, @unchecked Sendable {
-    static let shared = OfflineDownloadManager()
+final class OfflineDownloadManager: NSObject, @unchecked Sendable {
+    static let shared = OfflineDownloadManager(
+        store: .shared,
+        firstPage: { try await EntryService().fetchEntries(request: $0) },
+        sessionFactory: { delegate, queue in
+            URLSession(configuration: backgroundConfiguration(), delegate: delegate, delegateQueue: queue)
+        }
+    )
     static let sessionIdentifier = "com.eksilik.app.offline-downloads"
 
-    private let store = OfflineTopicStore.shared
+    private let store: OfflineTopicStore
+    private let firstPage: (TopicRequest) async throws -> EntryPageParser.ParsedPage
+    private let sessionFactory: (URLSessionDownloadDelegate, OperationQueue) -> URLSession
     private let stateQueue = DispatchQueue(label: "com.eksilik.offline-download-state")
     private var enqueuedKeys = Set<String>()
     private var backgroundCompletionHandler: (() -> Void)?
-    private lazy var session: URLSession = makeSession()
+    private var activeSession: URLSession?
+    private var session: URLSession {
+        stateQueue.sync {
+            if let activeSession { return activeSession }
+            let delegateQueue = OperationQueue()
+            delegateQueue.name = "com.eksilik.offline-download-delegate"
+            delegateQueue.maxConcurrentOperationCount = 1
+            let created = sessionFactory(self, delegateQueue)
+            activeSession = created
+            return created
+        }
+    }
 
-    private override init() {
+    init(
+        store: OfflineTopicStore,
+        firstPage: @escaping (TopicRequest) async throws -> EntryPageParser.ParsedPage,
+        sessionFactory: @escaping (URLSessionDownloadDelegate, OperationQueue) -> URLSession
+    ) {
+        self.store = store
+        self.firstPage = firstPage
+        self.sessionFactory = sessionFactory
         super.init()
     }
 
@@ -74,7 +100,7 @@ final class OfflineDownloadManager: NSObject, URLSessionDownloadDelegate, URLSes
         let cleanRequest = request
             .settingPage(nil)
             .applying(filter: contentMode == .sukela ? .niceAllTime : .none)
-        let firstPage = try await EntryService().fetchEntries(request: cleanRequest.settingPage(1))
+        let firstPage = try await self.firstPage(cleanRequest.settingPage(1))
         let resolvedTotalPages = max(1, firstPage.pagination.totalPages)
         let topic = OfflineTopic(
             title: title,
@@ -107,9 +133,10 @@ final class OfflineDownloadManager: NSObject, URLSessionDownloadDelegate, URLSes
 
     func retry(topicID: String) async throws {
         let topic = try await store.loadTopic(id: topicID)
-        try await store.updateStatus(id: topicID, status: .downloading)
         let completed = Set(topic.completedPages)
-        for page in topic.plannedPages where !completed.contains(page) {
+        let remaining = topic.plannedPages.filter { !completed.contains($0) }
+        try await store.updateStatus(id: topicID, status: remaining.isEmpty ? .completed : .downloading)
+        for page in remaining {
             enqueuePage(topic: topic, page: page, retryCount: 0)
         }
         postChange()
@@ -127,7 +154,7 @@ final class OfflineDownloadManager: NSObject, URLSessionDownloadDelegate, URLSes
         postChange()
     }
 
-    private func makeSession() -> URLSession {
+    private static func backgroundConfiguration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
         configuration.sessionSendsLaunchEvents = true
         configuration.isDiscretionary = false
@@ -137,10 +164,7 @@ final class OfflineDownloadManager: NSObject, URLSessionDownloadDelegate, URLSes
         configuration.httpShouldSetCookies = true
         configuration.timeoutIntervalForResource = 60 * 60
 
-        let delegateQueue = OperationQueue()
-        delegateQueue.name = "com.eksilik.offline-download-delegate"
-        delegateQueue.maxConcurrentOperationCount = 1
-        return URLSession(configuration: configuration, delegate: self, delegateQueue: delegateQueue)
+        return configuration
     }
 
     private func enqueuePage(topic: OfflineTopic, page: Int, retryCount: Int) {
@@ -212,6 +236,9 @@ final class OfflineDownloadManager: NSObject, URLSessionDownloadDelegate, URLSes
         }
     }
 
+}
+
+extension OfflineDownloadManager: URLSessionDownloadDelegate {
     func urlSession(
         _ session: URLSession,
         downloadTask: URLSessionDownloadTask,

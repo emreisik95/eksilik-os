@@ -11,6 +11,10 @@ struct SeylerReaderView: View {
         _viewModel = StateObject(wrappedValue: SeylerArticleViewModel(url: url))
     }
 
+    init(viewModel: SeylerArticleViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
+
     var body: some View {
         Group {
             if viewModel.isLoading && viewModel.article == nil {

@@ -34,15 +34,14 @@ extract_required "$head_sha" "$coverage_path" "$head_coverage"
 if git -C "$repo_root" cat-file -e "${base_sha}:${coverage_path}" 2>/dev/null; then
     base_coverage="$work_dir/base-coverage.json"
     extract_required "$base_sha" "$coverage_path" "$base_coverage"
-    base_target="$(jq -er '.target | strings | select(length > 0)' "$base_coverage")"
-    head_target="$(jq -er '.target | strings | select(length > 0)' "$head_coverage")"
-    [[ "$head_target" == "$base_target" ]] \
-        || { echo "Coverage target may not change: $base_target -> $head_target" >&2; exit 1; }
-    base_minimum="$(jq -er '.minimumLineCoverage | numbers' "$base_coverage")"
-    head_minimum="$(jq -er '.minimumLineCoverage | numbers' "$head_coverage")"
-    if ! awk -v base="$base_minimum" -v head="$head_minimum" \
-        'BEGIN { exit(head + 0.0000001 >= base ? 0 : 1) }'; then
-        echo "Coverage baseline may not decrease: $base_minimum -> $head_minimum" >&2
+    modules="$(cd "$(dirname "$0")" && pwd)"
+    if ! jq -en -L "$modules" --slurpfile old "$base_coverage" --slurpfile new "$head_coverage" '
+        include "coverage_targets";
+        ($new[0] | coverage_targets | INDEX(.target)) as $thresholds |
+        all($old[0] | coverage_targets[];
+            . as $oldTarget | $thresholds[$oldTarget.target].minimumLineCoverage >= $oldTarget.minimumLineCoverage)
+    ' >/dev/null; then
+        echo "Coverage baseline may not decrease or remove a target" >&2
         exit 1
     fi
 else

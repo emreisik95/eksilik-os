@@ -5,9 +5,18 @@ struct FeedbackView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.openURL) private var openURL
     @Binding var draft: FeedbackDraft
+    private let canSendMail: () -> Bool
 
     @State private var composer: FeedbackEmail?
     @FocusState private var editing: Bool
+
+    init(
+        draft: Binding<FeedbackDraft>,
+        canSendMail: @escaping () -> Bool = MFMailComposeViewController.canSendMail
+    ) {
+        _draft = draft
+        self.canSendMail = canSendMail
+    }
 
     var body: some View {
         ScrollView {
@@ -64,7 +73,7 @@ struct FeedbackView: View {
         guard let email = FeedbackEmail(message: draft.message) else { return }
         editing = false
         draft.status = nil
-        if MFMailComposeViewController.canSendMail() {
+        if canSendMail() {
             composer = email
         } else if let url = email.mailtoURL {
             openURL(url) { accepted in

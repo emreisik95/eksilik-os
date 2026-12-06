@@ -12,7 +12,7 @@ final class EntryListViewModel: ObservableObject {
     @Published var activeFilter: EntryFilter = .none
     @Published var isTracked = false
 
-    private let entryService = EntryService()
+    private let entryService: EntryService
     var topicLink: String { currentRequest.settingPage(nil).pathAndQuery }
     var offlineRequest: TopicRequest { currentRequest.settingPage(nil) }
     var offlineTotalPages: Int { max(1, pagination.totalPages) }
@@ -20,7 +20,8 @@ final class EntryListViewModel: ObservableObject {
     private var topicId = ""
     private var loadGeneration = UUID()
 
-    init(link: String) {
+    init(link: String, entryService: EntryService = EntryService()) {
+        self.entryService = entryService
         let request = TopicRequest(link: link)
         self.currentRequest = request
         self.activeFilter = request.entryFilter
@@ -127,35 +128,35 @@ final class EntryListViewModel: ObservableObject {
     }
 
     func toggleFavorite(for entry: Entry) async {
-        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
-
+        guard let current = entries.first(where: { $0.id == entry.id }) else { return }
+        let target = !current.isFavorited
         do {
-            if entries[index].isFavorited {
-                try await entryService.unfavorite(entryId: entry.id)
-                entries[index].isFavorited = false
-                entries[index].favoriteCount -= 1
-            } else {
+            if target {
                 try await entryService.favorite(entryId: entry.id)
-                entries[index].isFavorited = true
-                entries[index].favoriteCount += 1
+            } else {
+                try await entryService.unfavorite(entryId: entry.id)
             }
+            guard let index = entries.firstIndex(where: { $0.id == entry.id }),
+                  entries[index].isFavorited != target else { return }
+            entries[index].isFavorited = target
+            entries[index].favoriteCount += target ? 1 : -1
         } catch {
             self.error = error.localizedDescription
         }
     }
 
     func vote(for entry: Entry, rate: Int) async {
-        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
-
-        let currentState = entries[index].voteState
+        guard let current = entries.first(where: { $0.id == entry.id }) else { return }
+        let requested: Entry.VoteState = rate == 1 ? .upvoted : .downvoted
+        let remove = (rate == 1 || rate == -1) && current.voteState == requested
         do {
-            if (rate == 1 && currentState == .upvoted) || (rate == -1 && currentState == .downvoted) {
+            if remove {
                 try await entryService.removeVote(entryId: entry.id, rate: rate)
-                entries[index].voteState = .none
             } else {
                 try await entryService.vote(entryId: entry.id, rate: rate)
-                entries[index].voteState = rate == 1 ? .upvoted : .downvoted
             }
+            guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+            entries[index].voteState = remove ? .none : requested
         } catch {
             self.error = error.localizedDescription
         }

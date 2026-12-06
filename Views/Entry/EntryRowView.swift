@@ -925,7 +925,8 @@ extension String {
 
 // MARK: - Screenshot Renderer
 
-private struct EntryScreenshotRenderer {
+@MainActor
+struct EntryScreenshotRenderer {
     let entry: Entry
     let theme: ThemePalette
 
@@ -950,18 +951,11 @@ private struct EntryScreenshotRenderer {
                 .foregroundColor(.gray)
         }
         .padding(16)
+        .frame(width: width, alignment: .leading)
         .background(theme.cellPrimaryColor)
-        .frame(width: width)
 
-        let controller = UIHostingController(rootView: contentView)
-        let size = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-        controller.view.bounds = CGRect(origin: .zero, size: size)
-        controller.view.backgroundColor = UIColor(theme.cellPrimaryColor)
-        controller.view.layoutIfNeeded()
-
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { _ in
-            controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
-        }
+        let renderer = ImageRenderer(content: contentView)
+        renderer.scale = UIScreen.main.scale
+        return renderer.uiImage
     }
 }
