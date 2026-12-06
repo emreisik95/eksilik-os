@@ -32,11 +32,14 @@ final class ProfileRenderingTests: XCTestCase {
     func testWideProfileShowsAccountAndFilterControlsBesideItsEntryList() async throws {
         let lines = try await render(entries: entry, width: 1024)
         let bio = try XCTUnwrap(lines.first { $0.text.contains("forest archivist") }, "\(lines)")
-        let filters = try XCTUnwrap(lines.first { $0.text.contains("favoriler") }, "\(lines)")
+        let images = try XCTUnwrap(lines.first { $0.text.contains("gorseller") }, "\(lines)")
+        let stats = try XCTUnwrap(lines.first { $0.text.contains("istatistikler") }, "\(lines)")
         let entry = try XCTUnwrap(lines.first { $0.text.contains("maple river note") }, "\(lines)")
         XCTAssertLessThan(bio.centerX, entry.centerX)
-        XCTAssertLessThan(filters.centerX, entry.centerX)
-        XCTAssertGreaterThan(bio.centerY, filters.centerY)
+        XCTAssertLessThan(images.centerX, entry.centerX)
+        XCTAssertLessThan(stats.centerX, entry.centerX)
+        XCTAssertGreaterThan(bio.centerY, images.centerY)
+        XCTAssertGreaterThan(images.centerY, stats.centerY)
     }
 
     func testEmptyPageKeepsTheProfileHeaderAndShowsTheEmptyEntriesMessage() async throws {

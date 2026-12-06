@@ -71,7 +71,8 @@ final class CustomThemeLibraryUITests: XCTestCase {
         create.tap()
         let field = app.textFields["tema adı"]
         XCTAssertTrue(field.waitForExistence(timeout: 8), app.debugDescription)
-        field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        field.tap()
+        field.typeKey("a", modifierFlags: .command)
         field.typeText(name)
         XCTAssertEqual(field.value as? String, name)
         app.buttons["kaydet"].tap()

@@ -27,7 +27,10 @@ final class FollowingActivityUITests: XCTestCase {
         addTeardownBlock { server.stop() }
         app.launch()
         if #available(iOS 16.4, *) {
-            app.open(try XCTUnwrap(URL(string: "eksilik://feed?source=takip")))
+            let agenda = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", server.title)).firstMatch
+            XCTAssertTrue(agenda.waitForExistence(timeout: 12), app.debugDescription)
+            XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "eksilik://feed?source=takip")))
+            XCTAssertTrue(app.navigationBars["takip"].waitForExistence(timeout: 10), app.debugDescription)
         } else {
             let menu = app.buttons["tüm sekmeler"]
             XCTAssertTrue(menu.waitForExistence(timeout: 10))
@@ -36,7 +39,7 @@ final class FollowingActivityUITests: XCTestCase {
         }
         let writtenRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", written)).firstMatch
         let favoriteRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", favorited)).firstMatch
-        XCTAssertTrue(writtenRow.waitForExistence(timeout: 12))
+        XCTAssertTrue(writtenRow.waitForExistence(timeout: 12), app.debugDescription)
         app.buttons["favladıkları"].tap()
         XCTAssertTrue(favoriteRow.waitForExistence(timeout: 12))
         XCTAssertFalse(writtenRow.exists)
