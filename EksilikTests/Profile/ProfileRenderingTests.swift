@@ -29,6 +29,16 @@ final class ProfileRenderingTests: XCTestCase {
         XCTAssertGreaterThan(topic.centerY, content.centerY)
     }
 
+    func testWideProfileShowsAccountAndFilterControlsBesideItsEntryList() async throws {
+        let lines = try await render(entries: entry, width: 1024)
+        let bio = try XCTUnwrap(lines.first { $0.text.contains("forest archivist") }, "\(lines)")
+        let filters = try XCTUnwrap(lines.first { $0.text.contains("favoriler") }, "\(lines)")
+        let entry = try XCTUnwrap(lines.first { $0.text.contains("maple river note") }, "\(lines)")
+        XCTAssertLessThan(bio.centerX, entry.centerX)
+        XCTAssertLessThan(filters.centerX, entry.centerX)
+        XCTAssertGreaterThan(bio.centerY, filters.centerY)
+    }
+
     func testEmptyPageKeepsTheProfileHeaderAndShowsTheEmptyEntriesMessage() async throws {
         let lines = try await render(entries: "<ul id='entry-item-list'></ul>")
         let bio = try XCTUnwrap(lines.first { $0.text.contains("forest archivist") }, "\(lines)")
@@ -47,11 +57,12 @@ final class ProfileRenderingTests: XCTestCase {
 
     private struct Line: CustomStringConvertible {
         let text: String
+        let centerX: CGFloat
         let centerY: CGFloat
         var description: String { text }
     }
 
-    private func render(entries: String, profileStatus: Int = 200) async throws -> [Line] {
+    private func render(entries: String, profileStatus: Int = 200, width: CGFloat = 390) async throws -> [Line] {
         let profileHTML = header
         let transport = URLSession(configuration: .ephemeral)
         defer { transport.invalidateAndCancel() }
@@ -82,7 +93,7 @@ final class ProfileRenderingTests: XCTestCase {
             .environmentObject(UserPreferences(defaults: defaults)))
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.frame = CGRect(x: 0, y: 0, width: width, height: 844)
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
@@ -110,7 +121,7 @@ final class ProfileRenderingTests: XCTestCase {
             guard let text = observation.topCandidates(1).first?.string else { return nil }
             let normalized = text.lowercased().folding(options: .diacriticInsensitive, locale: .current)
                 .replacingOccurrences(of: "ı", with: "i")
-            return Line(text: normalized, centerY: observation.boundingBox.midY)
+            return Line(text: normalized, centerX: observation.boundingBox.midX, centerY: observation.boundingBox.midY)
         }.sorted { $0.centerY > $1.centerY }
     }
 }

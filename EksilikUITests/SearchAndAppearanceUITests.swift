@@ -64,10 +64,14 @@ final class SearchAndAppearanceUITests: XCTestCase {
 extension XCUIApplication {
     @MainActor
     func tapVisibleMainTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let matches = tabBars.buttons.matching(identifier: name)
+        let regularWidth = windows.firstMatch.frame.width >= 700
+        let controls = regularWidth ? descendants(matching: .any) : tabBars.buttons
+        let matches = controls.matching(identifier: name)
         guard matches.firstMatch.waitForExistence(timeout: 10),
-              let target = matches.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
-            return XCTFail("No hittable main tab named " + name, file: file, line: line)
+              let target = matches.allElementsBoundByIndex.filter(\.isHittable).min(by: {
+                  $0.frame.minY < $1.frame.minY
+              }) else {
+            return XCTFail("No hittable main tab named \(name) in \(debugDescription)", file: file, line: line)
         }
         target.tap()
     }

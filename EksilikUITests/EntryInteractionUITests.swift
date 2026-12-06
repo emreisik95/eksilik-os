@@ -102,8 +102,14 @@ final class EntryInteractionUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         rows[1].tap()
-        XCTAssertTrue(app.staticTexts["#7002"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["#7002"].waitForExistence(timeout: 8), app.debugDescription)
         XCTAssertFalse(app.staticTexts["#7001"].isHittable)
+        if wide {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "Second topic selected in the iPad sidebar"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
     }
 
     @MainActor
