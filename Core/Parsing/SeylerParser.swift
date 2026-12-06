@@ -45,12 +45,8 @@ enum SeylerParser {
               let url = SeylerEndpoint.articleURL(from: href) else { return nil }
 
         let image = element.at_css("img")
-        let title = normalizedText(
-            element.at_css(".hero-headline")?.text
-                ?? image?["alt"]
-                ?? element.text
-        )
-        guard !title.isEmpty else { return nil }
+        guard let title = firstNonemptyText(element.at_css(".hero-headline")?.text, image?["alt"], element.text)
+        else { return nil }
 
         return SeylerStory(
             title: title,
@@ -69,12 +65,8 @@ enum SeylerParser {
         guard let href = titleLink?["href"] ?? imageLink?["href"],
               let url = SeylerEndpoint.articleURL(from: href) else { return nil }
 
-        let title = normalizedText(
-            titleLink?.text
-                ?? titleLink?["title"]
-                ?? image?["alt"]
-        )
-        guard !title.isEmpty else { return nil }
+        guard let title = firstNonemptyText(titleLink?.text, titleLink?["title"], image?["alt"])
+        else { return nil }
 
         return SeylerStory(
             title: title,
@@ -105,8 +97,10 @@ enum SeylerParser {
             ? [cssValue, image["data-src"], image["src"]]
             : [image["data-src"], image["src"], cssValue]
 
-        for candidate in candidates.compactMap({ $0 }) {
-            guard !candidate.contains("/public/images/layout/empty.png"),
+        for value in candidates.compactMap({ $0 }) {
+            let candidate = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !candidate.isEmpty,
+                  !candidate.contains("/public/images/layout/empty.png"),
                   !candidate.hasSuffix("/empty.png"),
                   let url = URL(string: candidate, relativeTo: SeylerEndpoint.baseURL)?.absoluteURL,
                   let scheme = url.scheme?.lowercased(),
@@ -130,6 +124,10 @@ enum SeylerParser {
                 CharacterSet(charactersIn: "'\"")
             ))
             .nilIfEmpty
+    }
+
+    private static func firstNonemptyText(_ candidates: String?...) -> String? {
+        candidates.lazy.map(normalizedText).first { !$0.isEmpty }
     }
 
     private static func normalizedText(_ value: String?) -> String {

@@ -37,6 +37,7 @@ struct RouteNavigationStack<Content: View>: View {
         NavigationStack(path: $coordinator.path) {
             content.navigationDestination(for: Route.self) { route in
                 destinationView(for: route, onNavigate: onNavigate)
+                    .id(route)
             }
         }
     }

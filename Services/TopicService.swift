@@ -1,7 +1,11 @@
 import Foundation
 
 struct TopicService {
-    private let client = HTTPClient.shared
+    private let client: HTTPClient
+
+    init(client: HTTPClient = .shared) {
+        self.client = client
+    }
 
     func fetchPopularTopics(isBlocked: ((String) -> Bool)? = nil) async throws -> [Topic] {
         try await fetchPopularTopicsPaginated(page: 1, isBlocked: isBlocked).topics
@@ -19,7 +23,9 @@ struct TopicService {
         return TopicListParser.parse(html: html, isBlocked: isBlocked)
     }
 
-    func fetchPopularTopicsPaginated(page: Int, isBlocked: ((String) -> Bool)? = nil) async throws -> (topics: [Topic], pagination: Pagination) {
+    func fetchPopularTopicsPaginated(
+        page: Int, isBlocked: ((String) -> Bool)? = nil
+    ) async throws -> (topics: [Topic], pagination: Pagination) {
         let endpoint: EksiEndpoint = page > 1 ? .popularPage(page: page) : .popular
         let html = try await client.fetchHTML(for: endpoint)
         await SessionManager.shared.updateFromHTML(html)
@@ -28,7 +34,9 @@ struct TopicService {
         return (topics, pagination)
     }
 
-    func fetchTodayTopicsPaginated(page: Int, isBlocked: ((String) -> Bool)? = nil) async throws -> (topics: [Topic], pagination: Pagination) {
+    func fetchTodayTopicsPaginated(
+        page: Int, isBlocked: ((String) -> Bool)? = nil
+    ) async throws -> (topics: [Topic], pagination: Pagination) {
         let html = try await client.fetchHTML(for: .today(page: max(1, page)))
         await SessionManager.shared.updateFromHTML(html)
         return (

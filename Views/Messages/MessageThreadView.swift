@@ -23,6 +23,11 @@ struct MessageThreadView: View {
         )
     }
 
+    init(viewModel: MessageThreadViewModel, composer: MessageComposeViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+        _composer = StateObject(wrappedValue: composer)
+    }
+
     var body: some View {
         conversation
             .background(themeManager.current.backgroundColor.ignoresSafeArea())

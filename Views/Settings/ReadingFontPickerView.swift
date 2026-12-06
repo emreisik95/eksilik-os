@@ -84,7 +84,6 @@ struct ReadingFontPickerView: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(font.name), \(font.summary)")
         .accessibilityValue(isSelected ? "seçili" : "")

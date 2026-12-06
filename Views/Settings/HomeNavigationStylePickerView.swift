@@ -109,13 +109,12 @@ struct HomeNavigationStylePickerView: View {
                     )
             }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("\(style.name), \(style.summary)")
         .accessibilityValue(isSelected ? "seçili" : "")
     }
 }
 
-private struct HomeNavigationPreview: View {
+struct HomeNavigationPreview: View {
     let style: HomeNavigationStyle
 
     @EnvironmentObject private var themeManager: ThemeManager

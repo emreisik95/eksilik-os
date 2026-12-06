@@ -3,10 +3,11 @@ import UIKit
 
 /// Creates or edits a custom theme. The draft only reaches `ThemeManager` on save; until then the
 /// preview renders it through its own in-memory manager.
-struct ThemeEditorView: View {
+struct ThemeEditorView<ConfirmationStyle: PrimitiveButtonStyle>: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.dismiss) private var dismiss
 
+    private let confirmationStyle: ConfirmationStyle
     private let original: CustomTheme
     private let isNew: Bool
 
@@ -18,7 +19,8 @@ struct ThemeEditorView: View {
     @State private var isKeyboardVisible = false
     @State private var didCopyCode = false
 
-    init(theme: CustomTheme, isNew: Bool) {
+    init(theme: CustomTheme, isNew: Bool, confirmationStyle: ConfirmationStyle) {
+        self.confirmationStyle = confirmationStyle
         original = theme
         self.isNew = isNew
         _draft = State(initialValue: theme)
@@ -101,6 +103,7 @@ struct ThemeEditorView: View {
         ToolbarItem(placement: .confirmationAction) {
             Button("kaydet") { save() }
                 .font(.body.weight(.semibold))
+                .buttonStyle(confirmationStyle)
         }
     }
 }
@@ -324,5 +327,11 @@ private extension ThemeEditorView {
         themeManager.saveCustomTheme(draft)
         themeManager.select(.custom(draft.id))
         dismiss()
+    }
+}
+
+extension ThemeEditorView where ConfirmationStyle == DefaultButtonStyle {
+    init(theme: CustomTheme, isNew: Bool) {
+        self.init(theme: theme, isNew: isNew, confirmationStyle: .automatic)
     }
 }

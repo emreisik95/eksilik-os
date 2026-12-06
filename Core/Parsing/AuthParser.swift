@@ -35,21 +35,8 @@ struct AuthParser {
             ?? profileLink?.text?.trimmingCharacters(in: .whitespacesAndNewlines)
             ?? doc.at_css("li.not-mobile a[title]")?["title"]
 
-        // Check unread messages
-        var hasUnreadMessages = false
-        for el in doc.css("li[class^=messages mobile-only] a svg") {
-            if let className = el.className, className.contains("green") {
-                hasUnreadMessages = true
-            }
-        }
-
-        // Check unread events
-        var hasUnreadEvents = false
-        for el in doc.css("li[class^=tracked mobile-only] a svg") {
-            if let className = el.className, className.contains("green") {
-                hasUnreadEvents = true
-            }
-        }
+        let hasUnreadMessages = doc.at_css("li.messages.mobile-only a svg.green") != nil
+        let hasUnreadEvents = doc.at_css("li.tracked.mobile-only a svg.green") != nil
 
         // CSRF token
         let csrfToken = parseCSRFToken(html: html)

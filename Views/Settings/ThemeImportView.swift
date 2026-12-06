@@ -2,17 +2,19 @@ import SwiftUI
 
 /// Paste box for an `eksilik-tema:` code. Validation runs as the text changes; a valid code opens
 /// in the editor as a new theme, so nothing is saved until the person confirms it there.
-struct ThemeImportView: View {
+struct ThemeImportView<ConfirmationStyle: PrimitiveButtonStyle>: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var preferences: UserPreferences
     @Environment(\.dismiss) private var dismiss
 
+    private let confirmationStyle: ConfirmationStyle
     let onImport: (CustomTheme) -> Void
 
     @State private var code = ""
     @FocusState private var isEditorFocused: Bool
 
-    init(onImport: @escaping (CustomTheme) -> Void) {
+    init(confirmationStyle: ConfirmationStyle, onImport: @escaping (CustomTheme) -> Void) {
+        self.confirmationStyle = confirmationStyle
         self.onImport = onImport
     }
 
@@ -77,6 +79,7 @@ struct ThemeImportView: View {
                     }
                 }
                 .font(.body.weight(.semibold))
+                .buttonStyle(confirmationStyle)
                 .disabled(importedTheme == nil)
             }
         }
@@ -142,5 +145,11 @@ struct ThemeImportView: View {
         case nil:
             EmptyView()
         }
+    }
+}
+
+extension ThemeImportView where ConfirmationStyle == DefaultButtonStyle {
+    init(onImport: @escaping (CustomTheme) -> Void) {
+        self.init(confirmationStyle: .automatic, onImport: onImport)
     }
 }

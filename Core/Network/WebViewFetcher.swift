@@ -60,9 +60,9 @@ final class WebViewFetcher: NSObject {
     }
 
     private func startBootstrap() async {
-        CookiePersistence.restore()
-        await CookiePersistence.injectIntoWebView()
-        print("🌐 Auth cookies present: \(CookiePersistence.hasAuthCookies)")
+        CookiePersistence.shared.restore()
+        await CookiePersistence.shared.injectIntoWebView()
+        print("🌐 Auth cookies present: \(CookiePersistence.shared.hasAuthCookies)")
 
         mainFrameStatusCode = nil
         mainFrameHeaders = [:]
@@ -228,7 +228,7 @@ extension WebViewFetcher: WKNavigationDelegate {
                 return
             }
 
-            await CookiePersistence.syncFromWebView()
+            await CookiePersistence.shared.syncFromWebView()
             print("🌐 Cookies synced and persisted")
 
             self.finishBootstrap(success: true)

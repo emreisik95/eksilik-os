@@ -36,12 +36,14 @@ final class UserProfileViewModel: ObservableObject {
         ("en beğenilenleri", "en-begenilenleri"),
     ]
 
-    private let userService = UserService()
-    private let entryService = EntryService()
+    private let userService: UserService
+    private let entryService: EntryService
     let username: String
 
-    init(username: String) {
+    init(username: String, userService: UserService = UserService(), entryService: EntryService = EntryService()) {
         self.username = username
+        self.userService = userService
+        self.entryService = entryService
     }
 
     func loadProfile() async {
@@ -113,7 +115,9 @@ final class UserProfileViewModel: ObservableObject {
         let filter = currentFilter
         let nextPage = currentPage + 1
         isLoadingMore = true
-        defer { isLoadingMore = false }
+        defer {
+            if entriesGeneration == generation { isLoadingMore = false }
+        }
         do {
             let entries = try await userService.fetchProfileEntries(username: username, filter: filter, page: nextPage)
             guard entriesGeneration == generation, currentFilter == filter else { return }
@@ -135,16 +139,17 @@ final class UserProfileViewModel: ObservableObject {
     }
 
     func vote(for entry: UserProfile.ProfileEntry, rate: Int) async {
-        guard let index = profile?.entries.firstIndex(where: { $0.id == entry.id }) else { return }
-        let currentState = entry.voteState
+        guard let current = profile?.entries.first(where: { $0.id == entry.id }) else { return }
+        let requested: Entry.VoteState = rate == 1 ? .upvoted : .downvoted
+        let remove = (rate == 1 || rate == -1) && current.voteState == requested
         do {
-            if (rate == 1 && currentState == .upvoted) || (rate == -1 && currentState == .downvoted) {
+            if remove {
                 try await entryService.removeVote(entryId: entry.id, rate: rate)
-                profile?.entries[index].voteState = .none
             } else {
                 try await entryService.vote(entryId: entry.id, rate: rate)
-                profile?.entries[index].voteState = rate == 1 ? .upvoted : .downvoted
             }
+            guard let index = profile?.entries.firstIndex(where: { $0.id == entry.id }) else { return }
+            profile?.entries[index].voteState = remove ? .none : requested
         } catch {
             self.error = error.localizedDescription
         }
@@ -160,17 +165,18 @@ final class UserProfileViewModel: ObservableObject {
     }
 
     func toggleFavorite(for entry: UserProfile.ProfileEntry) async {
-        guard let index = profile?.entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        guard let current = profile?.entries.first(where: { $0.id == entry.id }) else { return }
+        let target = !current.isFavorited
         do {
-            if entry.isFavorited {
-                try await entryService.unfavorite(entryId: entry.id)
-                profile?.entries[index].isFavorited = false
-                profile?.entries[index].favoriteCount -= 1
-            } else {
+            if target {
                 try await entryService.favorite(entryId: entry.id)
-                profile?.entries[index].isFavorited = true
-                profile?.entries[index].favoriteCount += 1
+            } else {
+                try await entryService.unfavorite(entryId: entry.id)
             }
+            guard let index = profile?.entries.firstIndex(where: { $0.id == entry.id }),
+                  profile?.entries[index].isFavorited != target else { return }
+            profile?.entries[index].isFavorited = target
+            profile?.entries[index].favoriteCount += target ? 1 : -1
         } catch {
             self.error = error.localizedDescription
         }
@@ -181,8 +187,8 @@ final class UserProfileViewModel: ObservableObject {
         let prefs = UserPreferences()
 
         return raw.map { entry in
-            var e = entry
-            e.parsedContent = HTMLContentRenderer.render(
+            var rendered = entry
+            rendered.parsedContent = HTMLContentRenderer.render(
                 html: entry.contentHTML,
                 fontSize: prefs.selectedFontSize,
                 readingFont: prefs.readingFont,
@@ -190,7 +196,7 @@ final class UserProfileViewModel: ObservableObject {
                 linkColorHex: theme.link.hexString,
                 spoilerBgHex: theme.spoilerBackgroundHex
             )
-            return e
+            return rendered
         }
     }
 

@@ -1,7 +1,11 @@
 import Foundation
 
 struct EntryService {
-    private let client = HTTPClient.shared
+    private let client: HTTPClient
+
+    init(client: HTTPClient = .shared) {
+        self.client = client
+    }
 
     func fetchEntries(request: TopicRequest) async throws -> EntryPageParser.ParsedPage {
         let html = try await client.fetchHTML(for: .topic(slug: request.pathAndQuery, page: nil))

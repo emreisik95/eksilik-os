@@ -3,6 +3,8 @@ import UIKit
 import SafariServices
 
 struct EntryTextView: UIViewRepresentable {
+    typealias URLOpener = (URL, [UIApplication.OpenExternalURLOptionsKey: Any], @escaping (Bool) -> Void) -> Void
+
     let attributedText: NSAttributedString?
     var onInternalLink: ((String) -> Void)?
     var onImageLink: ((String) -> Void)?
@@ -31,9 +33,9 @@ struct EntryTextView: UIViewRepresentable {
     func updateUIView(_ textView: UITextView, context: Context) {
         context.coordinator.onInternalLink = onInternalLink
         context.coordinator.onImageLink = onImageLink
-        // Only update if content changed (avoid re-parsing)
-        if let attr = attributedText, textView.attributedText != attr {
-            textView.attributedText = attr
+        let content = attributedText ?? NSAttributedString(string: "")
+        if textView.attributedText != content {
+            textView.attributedText = content
             textView.invalidateIntrinsicContentSize()
         }
         textView.tintColor = UIColor(themeManager.current.linkColor)
@@ -47,11 +49,17 @@ struct EntryTextView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    @MainActor
     class Coordinator: NSObject, UITextViewDelegate {
+        var openURL: URLOpener = { url, options, completion in
+            UIApplication.shared.open(url, options: options, completionHandler: completion)
+        }
+
         var onInternalLink: ((String) -> Void)?
         var onImageLink: ((String) -> Void)?
 
         func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool {
+            guard interaction == .invokeDefaultAction else { return true }
             let link = URL.absoluteString
 
             if ImageURLNormalizer.isImageURL(link),
@@ -68,19 +76,17 @@ struct EntryTextView: UIViewRepresentable {
             }
 
             // eksisozluk.com links — treat as internal
-            if let host = URL.host?.lowercased(),
+            let isWebURL = ["http", "https"].contains(URL.scheme?.lowercased())
+            if isWebURL, let host = URL.host?.lowercased(),
                host == "eksisozluk.com" || host == "www.eksisozluk.com" {
                 onInternalLink?(link)
                 return false
             }
 
             // Social/media links — prefer the installed app via universal links.
-            if link.hasPrefix("http://") || link.hasPrefix("https://") {
+            if isWebURL {
                 if ExternalLinkPolicy.prefersNativeApp(URL) {
-                    UIApplication.shared.open(
-                        URL,
-                        options: [.universalLinksOnly: true]
-                    ) { [weak self, weak textView] opened in
+                    openURL(URL, [.universalLinksOnly: true]) { [weak self, weak textView] opened in
                         guard !opened, let textView else { return }
                         self?.presentInAppBrowser(URL, from: textView)
                     }

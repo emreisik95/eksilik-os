@@ -76,6 +76,34 @@ final class OfflineTopicStoreTests: XCTestCase {
         XCTAssertTrue(reloadedState.hidesReadEntries)
     }
 
+    func testFailedImageReplacementKeepsTheReadableOfflineCopyUntilANewDownloadSucceeds() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let store = OfflineTopicStore(rootURL: root)
+        let source = "https://media.invalid/image.jpg"
+        let incoming = root.appendingPathComponent("incoming-file")
+        let original = Data([1, 2, 3])
+        try original.write(to: incoming)
+        let saved = try await store.saveMedia(from: incoming, topicID: "orchard", sourceURL: source)
+
+        do {
+            _ = try await store.saveMedia(from: incoming, topicID: "orchard", sourceURL: source)
+            XCTFail("A vanished temporary download should throw")
+        } catch {
+            let recovered = await store.localMediaURL(topicID: "orchard", sourceURL: source)
+            XCTAssertEqual(recovered, saved)
+            XCTAssertEqual(try Data(contentsOf: saved), original)
+        }
+
+        let updated = Data([4, 5, 6])
+        try updated.write(to: incoming)
+        let replaced = try await store.saveMedia(from: incoming, topicID: "orchard", sourceURL: source)
+        XCTAssertEqual(replaced, saved)
+        XCTAssertEqual(try Data(contentsOf: replaced), updated)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: incoming.path))
+    }
+
     func testTopicWithoutReadStatePreservesNewReadMarksAcrossPageSavesAndReload() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

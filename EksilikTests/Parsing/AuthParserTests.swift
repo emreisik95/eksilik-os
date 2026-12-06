@@ -156,6 +156,31 @@ final class AuthParserTests: XCTestCase {
         XCTAssertTrue(state.hasUnreadMessages)
     }
 
+    func testUnreadIndicatorsUseWholeClassNamesRegardlessOfOrder() {
+        let indicators = [("icon green", "evergreen", true), ("gray", "green icon", false)]
+        for (messageClass, eventClass, expectsMessage) in indicators {
+            let html = """
+                <li class="mobile-only messages navigation"><a><svg class="\(messageClass)"></svg></a></li>
+                <li class="navigation tracked mobile-only"><a><svg class="\(eventClass)"></svg></a></li>
+                """
+            let state = AuthParser.parseAuthState(html: html)
+            XCTAssertEqual(state.hasUnreadMessages, expectsMessage)
+            XCTAssertEqual(state.hasUnreadEvents, !expectsMessage)
+        }
+    }
+
+    func testLoginUsernameUsesAccountLinkTitleTextOrDecodedSlug() {
+        for (label, title, expected) in [
+            ("görünen ad", " title='Hesap Sahibi'", "Hesap Sahibi"),
+            ("görünen ad", "", "görünen ad"),
+            ("profilim", "", "çay içen"),
+        ] {
+            let html = "<nav><a href='/biri/%C3%A7ay%20i%C3%A7en?mode=view'\(title)>\(label)</a></nav>"
+            XCTAssertEqual(AuthParser.parseLoginUsername(html: html), expected)
+        }
+        XCTAssertNil(AuthParser.parseLoginUsername(html: "<nav><a href='/biri/'>profil</a></nav>"))
+    }
+
     func testFormFields() {
         let html = """
         <input name="__RequestVerificationToken" value="token123" />

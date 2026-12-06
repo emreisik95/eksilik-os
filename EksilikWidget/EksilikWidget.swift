@@ -78,12 +78,14 @@ enum WidgetTheme: String, AppEnum {
 struct EksilikWidget: Widget {
     let kind = "EksilikWidget"
 
+    static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: EksilikWidgetIntent.self, provider: TopicsProvider()) { entry in
             WidgetTopicView(entry: entry)
         }
         .configurationDisplayName("ek$ilik")
         .description("Ekşi sözlük başlıklarını gösterir.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies(Self.families)
     }
 }

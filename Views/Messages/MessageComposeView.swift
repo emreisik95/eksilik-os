@@ -19,6 +19,10 @@ struct MessageComposeView: View {
         )
     }
 
+    init(viewModel: MessageComposeViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
+
     var body: some View {
         VStack(spacing: 14) {
             recipientCard

@@ -34,8 +34,23 @@ jobs:
       - name: Lint shell policy scripts
         run: find .github/scripts -type f -name '*.sh' -print0 | xargs -0 shellcheck
 
+      - name: Render alternate icons and check the packaged renditions
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y librsvg2-bin python3-pil python3-coverage
+          /usr/bin/python3 -m coverage run --branch --include='*/design/app-icons/render.py' -m unittest discover -s design/app-icons -p test_render.py
+          /usr/bin/python3 -m coverage report --fail-under=100
+
       - name: Test coverage gate
-        run: bash .github/scripts/test_coverage_gate.sh
+        run: |
+          bash .github/scripts/test_coverage_gate.sh
+          ruby .github/scripts/test_source_coverage.rb
+
+      - name: Check release target settings
+        run: ruby .github/scripts/test_release_targets.rb
+
+      - name: Test iPad simulator selection
+        run: bash .github/scripts/test_tablet_simulator.sh
 
       - name: Test TDD contract
         run: bash .github/scripts/test_tdd_contract.sh
@@ -138,9 +153,10 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
             -derivedDataPath "$RUNNER_TEMP/EksilikDerivedData" \
             -resultBundlePath "$RESULT_BUNDLE" \
+            -parallel-testing-enabled NO \
             -enableCodeCoverage YES \
             -skipPackagePluginValidation \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$BUILD_LOG"
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=235UP83FJ4 2>&1 | tee "$BUILD_LOG"
 
       - name: Enforce coverage baseline
         id: coverage
@@ -149,9 +165,29 @@ jobs:
           xcrun xccov view --report --json \
             "$RUNNER_TEMP/EksilikTests.xcresult" \
             > "$RUNNER_TEMP/coverage.json"
+          xcrun xccov view --archive --json "$RUNNER_TEMP/EksilikTests.xcresult" > "$RUNNER_TEMP/lines.json"
+          ruby .github/scripts/report_source_coverage.rb "$RUNNER_TEMP/lines.json" > "$RUNNER_TEMP/source-coverage.json"
           bash .github/scripts/check_coverage.sh \
             "$RUNNER_TEMP/coverage.json" \
-            .github/coverage-baseline.json
+            .github/coverage-baseline.json \
+            "$RUNNER_TEMP/source-coverage.json"
+
+      - name: Verify the iPad sidebar can replace its detail
+        run: |
+          set -euo pipefail
+          phone_os=$(xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/EksilikTests.xcresult" \
+            | jq -er '.devicesAndConfigurations[0].device.osVersion')
+          tablet=$(xcrun simctl list devices available -j \
+            | jq -er --arg phone_os "$phone_os" -f .github/scripts/select_tablet_simulator.jq)
+          result="$RUNNER_TEMP/EksilikTablet.xcresult"
+          xcodebuild test-without-building \
+            -project EksilikApp.xcodeproj -scheme EksilikApp \
+            -destination "platform=iOS Simulator,id=$tablet" \
+            -derivedDataPath "$RUNNER_TEMP/EksilikDerivedData" \
+            -resultBundlePath "$result" -parallel-testing-enabled NO \
+            -only-testing:EksilikUITests/EntryInteractionUITests/testSelectingAnotherTopicShowsItsEntriesAndKeepsAWideSidebarAvailable
+          xcrun xcresulttool get test-results summary --path "$result" \
+            | jq -e '.passedTests == 1 and .totalTestCount == 1 and (.devicesAndConfigurations[0].device.modelName | startswith("iPad Pro"))'
 
       - name: Upload test diagnostics
         if: always()
@@ -160,7 +196,9 @@ jobs:
           name: test-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/EksilikTests.xcresult
+            ${{ runner.temp }}/EksilikTablet.xcresult
             ${{ runner.temp }}/coverage.json
+            ${{ runner.temp }}/source-coverage.json
             ${{ runner.temp }}/xcodebuild-test.log
           if-no-files-found: warn
           retention-days: 7

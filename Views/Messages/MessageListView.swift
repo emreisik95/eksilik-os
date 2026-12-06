@@ -1,8 +1,12 @@
 import SwiftUI
 
 struct MessageListView: View {
-    @StateObject private var viewModel = MessageListViewModel()
+    @StateObject private var viewModel: MessageListViewModel
     @EnvironmentObject var themeManager: ThemeManager
+
+    init(viewModel: MessageListViewModel? = nil) {
+        _viewModel = StateObject(wrappedValue: viewModel ?? MessageListViewModel())
+    }
 
     var body: some View {
         VStack(spacing: 0) {

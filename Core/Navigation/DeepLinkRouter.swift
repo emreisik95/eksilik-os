@@ -19,17 +19,18 @@ final class DeepLinkRouter: ObservableObject {
     /// Handles eksilik:// deep links from the widget
     /// Format: eksilik://topic?link=/slug--id
     func handle(_ url: URL) {
-        guard url.scheme == "eksilik" else { return }
+        guard url.scheme?.lowercased() == "eksilik" else { return }
 
-        switch url.host {
+        switch url.host?.lowercased() {
         case "topic":
             if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-               let link = components.queryItems?.first(where: { $0.name == "link" })?.value {
-                let decoded = link.removingPercentEncoding ?? link
-                open(.entryList(link: decoded, title: ""))
+               let link = components.queryItems?.first(where: { $0.name == "link" })?.value,
+               !link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                open(.entryList(link: link, title: ""))
             }
         case "entry":
-            if let id = url.pathComponents.last, !id.isEmpty {
+            if url.pathComponents.count == 2, let id = url.pathComponents.last,
+               id.utf8.allSatisfy({ (48...57).contains($0) }), !id.isEmpty {
                 open(.entryById(id: id))
             }
         case "feed":
@@ -40,7 +41,8 @@ final class DeepLinkRouter: ObservableObject {
                 open(.topicFeed(source: source))
             }
         case "profile":
-            if let username = url.pathComponents.last, !username.isEmpty {
+            if url.pathComponents.count == 2, let username = url.pathComponents.last,
+               !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 open(.profile(username: username))
             }
         default:

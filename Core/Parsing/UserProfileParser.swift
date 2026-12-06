@@ -77,9 +77,7 @@ struct UserProfileParser {
 
         var entries: [UserProfile.ProfileEntry] = []
 
-        let entryItems = doc.css("ul[id^=entry-item-list] li")
-        let contents = doc.css("div[class^=content]")
-        let dates = doc.css("a[class^=entry-date permalink]")
+        let entryItems = doc.css("ul[id^=entry-item-list] > li")
         let topicTitles = doc.css("h1[id^=title]")
 
         for (index, item) in entryItems.enumerated() {
@@ -87,21 +85,13 @@ struct UserProfileParser {
             let authorId = item["data-author-id"] ?? ""
             let favoriteCount = Int(item["data-favorite-count"] ?? "0") ?? 0
             let isFavorited = item["data-isfavorite"] == "true"
-            let contentHTML = index < contents.count ? (contents[index].toHTML ?? "") : ""
+            let markup = EntryRowMarkup(item: item)
 
             // Pinned entry check
             let isPinned = item.at_css("div[class*=pinned-icon]") != nil
 
             // Extract image URLs from content
-            let imageURLs = extractImageURLs(from: contentHTML)
-
-            var entryDate = ""
-            var entryId = ""
-            if index < dates.count {
-                entryDate = dates[index].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let href = dates[index]["href"] ?? ""
-                entryId = href.replacingOccurrences(of: "/entry/", with: "")
-            }
+            let imageURLs = extractImageURLs(from: markup.contentHTML)
 
             var topicTitle = ""
             var topicLink = ""
@@ -114,13 +104,13 @@ struct UserProfileParser {
             }
 
             entries.append(UserProfile.ProfileEntry(
-                id: entryId,
+                id: markup.id,
                 topicTitle: topicTitle,
                 topicLink: topicLink,
-                contentHTML: contentHTML,
+                contentHTML: markup.contentHTML,
                 author: authorNick,
                 authorId: authorId,
-                date: entryDate,
+                date: markup.date,
                 favoriteCount: favoriteCount,
                 isFavorited: isFavorited,
                 voteState: .none,

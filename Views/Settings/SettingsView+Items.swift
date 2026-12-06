@@ -25,7 +25,7 @@ extension SettingsView {
             fontSizeRow
         case .readingFont:
             navigationRow(
-                destination: ReadingFontPickerView(),
+                destination: ReadingFontPickerView().buttonStyle(.plain),
                 icon: "textformat",
                 title: "okuma yazı tipi",
                 detail: preferences.readingFont.name
@@ -35,13 +35,14 @@ extension SettingsView {
         case .appIcon:
             NavigationLink {
                 AppIconPickerView(selectedIconName: $currentIconName)
+                    .buttonStyle(.plain)
             } label: {
                 SettingsNavigationRow(icon: "app.dashed", title: "uygulama ikonu", detail: currentIconTitle)
             }
             .buttonStyle(.plain)
         case .homeNavigation:
             navigationRow(
-                destination: HomeNavigationStylePickerView(),
+                destination: HomeNavigationStylePickerView().buttonStyle(.plain),
                 icon: "rectangle.bottomthird.inset.filled",
                 title: "navigasyon görünümü",
                 detail: preferences.homeNavigationStyle.name
@@ -67,6 +68,7 @@ extension SettingsView {
                 title: "engellenen başlıklar",
                 subtitle: "içerik filtrelerini düzenle"
             )
+            .accessibilityIdentifier("settings.blockedTopics")
         case .login:
             NavigationLink {
                 LoginView()
