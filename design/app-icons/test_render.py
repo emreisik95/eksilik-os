@@ -1,5 +1,7 @@
+import json
 import plistlib
 import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,16 +23,41 @@ class IconRenderingTests(unittest.TestCase):
         for name, value in {"REPO": self.root, "OUT_DIR": self.out, "SHEET": self.root / "sheet.png"}.items():
             self.enterContext(patch.object(render, name, value))
 
+    def check_icon_registration(self, repo):
+        # The repository already uses Ruby's YAML parser for its XcodeGen contracts.
+        project = json.loads(subprocess.check_output([
+            "ruby", "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.safe_load(File.read(ARGV.fetch(0))))",
+            repo / "project.yml",
+        ], text=True))
+        info = project["targets"]["EksilikApp"]["info"]
+        sources = {"project.yml": info["properties"]}
+        generated = repo / info["path"]
+        if generated.exists():
+            with generated.open("rb") as file:
+                sources[generated.name] = plistlib.load(file)
+        names = {name for name, _, _ in render.ICONS}
+        for source, properties in sources.items():
+            for device in ("CFBundleIcons", "CFBundleIcons~ipad"):
+                registered = properties[device]["CFBundleAlternateIcons"]
+                self.assertEqual(set(registered), names, f"{source} {device}")
+                for name, declaration in registered.items():
+                    self.assertIn(name, declaration["CFBundleIconFiles"], f"{source} {device}")
+
+    def test_registration_from_a_clean_checkout_and_after_generation(self):
+        repo = render.HERE.parents[1]
+        (self.root / "project.yml").write_bytes((repo / "project.yml").read_bytes())
+        self.assertFalse((self.root / "EksilikApp-Info.plist").exists())
+        self.check_icon_registration(self.root)
+        broken = {key: {"CFBundleAlternateIcons": {}} for key in ("CFBundleIcons", "CFBundleIcons~ipad")}
+        with (self.root / "EksilikApp-Info.plist").open("wb") as file:
+            plistlib.dump(broken, file)
+        with self.assertRaisesRegex(AssertionError, "EksilikApp-Info.plist CFBundleIcons"):
+            self.check_icon_registration(self.root)
+
     def test_registered_assets_are_complete_and_opaque(self):
         repo = render.HERE.parents[1]
-        with (repo / "EksilikApp-Info.plist").open("rb") as file:
-            plist = plistlib.load(file)
+        self.check_icon_registration(repo)
         names = {name for name, _, _ in render.ICONS}
-        for device in ("CFBundleIcons", "CFBundleIcons~ipad"):
-            registered = plist[device]["CFBundleAlternateIcons"]
-            self.assertEqual(set(registered), names)
-            for name, declaration in registered.items():
-                self.assertIn(name, declaration["CFBundleIconFiles"])
         for name in names:
             for suffix, size in render.SIZES.items():
                 with Image.open(repo / "Resources" / "AlternateIcons" / f"{name}{suffix}.png") as icon:
