@@ -2,6 +2,24 @@ import XCTest
 @testable import EksilikApp
 
 final class CookiePersistenceTests: XCTestCase {
+    func testCloudflareClearanceStaysInTheBrowser() throws {
+        let session = try makeCookie(name: ".AspNetCore.Cookies")
+        let clearance = try makeCookie(name: "cf_clearance")
+
+        XCTAssertTrue(CookiePersistence.shouldMirror(session))
+        XCTAssertFalse(CookiePersistence.shouldMirror(clearance))
+    }
+
+    private func makeCookie(name: String) throws -> HTTPCookie {
+        try XCTUnwrap(HTTPCookie(properties: [
+            .domain: ".eksisozluk.com",
+            .path: "/",
+            .name: name,
+            .value: "test-value",
+            .secure: "TRUE",
+        ]))
+    }
+
     func testClearDeletesEksiCookiesWithoutDeletingOtherDomains() throws {
         let eksiName = "eksi-test-\(UUID().uuidString)"
         let otherName = "other-test-\(UUID().uuidString)"

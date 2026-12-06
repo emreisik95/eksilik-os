@@ -26,8 +26,7 @@ final class WebViewFetcher: NSObject {
         super.init()
     }
 
-    /// Loads eksisozluk.com in a hidden WKWebView to pass Cloudflare challenge.
-    /// Returns true if session cookies were successfully obtained.
+    /// Opens the site in WebKit and waits for a successful site document.
     func bootstrap() async -> Bool {
         if isReady, webView != nil {
             return true
@@ -68,14 +67,8 @@ final class WebViewFetcher: NSObject {
         mainFrameStatusCode = nil
         mainFrameHeaders = [:]
 
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
-        let webView = WKWebView(
-            frame: CGRect(x: 0, y: 0, width: 390, height: 844),
-            configuration: config
-        )
+        let webView = EksiWebBrowser.makeWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         webView.navigationDelegate = self
-        webView.customUserAgent = EksiRouter.defaultHeaders["User-Agent"]
         self.webView = webView
 
         guard attachToBrowserHost(webView) else {

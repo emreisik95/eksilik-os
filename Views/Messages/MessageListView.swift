@@ -30,7 +30,7 @@ struct MessageListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                NavigationLink(value: Route.composeMessage(recipient: "", subject: "", threadID: nil)) {
+                RouteLink(route: .composeMessage(recipient: "", subject: "", threadID: nil)) {
                     Image(systemName: "square.and.pencil")
                 }
                 .accessibilityLabel(L10n.Message.newMessage)
@@ -46,7 +46,7 @@ struct MessageListView: View {
 
     private var messageList: some View {
         List(viewModel.threads) { thread in
-            NavigationLink(value: Route.messageThread(link: thread.link, title: thread.username)) {
+            RouteLink(route: .messageThread(link: thread.link, title: thread.username)) {
                 HStack(alignment: .top, spacing: 12) {
                     ZStack(alignment: .topTrailing) {
                         Circle()

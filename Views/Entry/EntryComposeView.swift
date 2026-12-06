@@ -50,7 +50,7 @@ struct EntryComposeView: View {
                         .font(.caption2)
                         .foregroundColor(themeManager.current.dateColor)
                 }
-                .frame(maxWidth: UIScreen.main.bounds.width - 180)
+                .accessibilityElement(children: .combine)
             }
 
             ToolbarItem(placement: .navigationBarTrailing) {

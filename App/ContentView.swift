@@ -5,6 +5,7 @@ struct ContentView: View {
     @EnvironmentObject var session: SessionManager
     @EnvironmentObject private var deepLinkRouter: DeepLinkRouter
     @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var eventsNavigation = NavigationCoordinator()
 
     var body: some View {
         TabView(selection: mainTabSelection) {
@@ -66,13 +67,12 @@ struct ContentView: View {
     }
 
     private var eventsTab: some View {
-        NavigationStack {
+        RouteNavigationSplitView(coordinator: eventsNavigation) {
             TopicListView(listType: .events)
                 .navigationTitle(L10n.Tab.events)
                 .navigationBarTitleDisplayMode(.inline)
-                .navigationDestination(for: Route.self) { route in
-                    destinationView(for: route)
-                }
+        } detail: {
+            EmptyStateView(message: "okumak için bir başlık seç")
         }
     }
 
@@ -81,7 +81,7 @@ struct ContentView: View {
         if session.isLoggedIn, let username = session.username, !username.isEmpty {
             ProfileView(username: username, isRoot: true)
         } else {
-            NavigationStack {
+            RouteNavigationStack {
                 VStack(spacing: 16) {
                     Image(systemName: "person.crop.circle")
                         .font(.system(size: 48))
@@ -100,9 +100,6 @@ struct ContentView: View {
                 .background(themeManager.current.backgroundColor.ignoresSafeArea())
                 .navigationTitle(L10n.Auth.login)
                 .navigationBarTitleDisplayMode(.inline)
-                .navigationDestination(for: Route.self) { route in
-                    destinationView(for: route)
-                }
             }
         }
     }

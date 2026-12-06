@@ -1,6 +1,51 @@
 import SwiftUI
 
 extension HomeTabView {
+    var columnSectionPicker: some View {
+        let primaryTypes: Set<TopicListViewModel.ListType> = [.popular, .debe, .eksiSeyler]
+        let primaryTabs = tabs.filter { primaryTypes.contains($0.listType) }
+        let otherTabs = tabs.filter { !primaryTypes.contains($0.listType) }
+
+        return HStack(spacing: 4) {
+            ForEach(primaryTabs) { item in
+                let isSelected = selectedTab == item.listType
+                Button {
+                    select(item)
+                } label: {
+                    Text(item.definition.name)
+                        .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                        .foregroundColor(isSelected
+                            ? themeManager.current.backgroundColor
+                            : themeManager.current.labelColor)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(isSelected ? themeManager.current.accentColor : .clear, in: Capsule())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            }
+
+            if !otherTabs.isEmpty {
+                Menu {
+                    ForEach(otherTabs) { item in
+                        Button {
+                            select(item)
+                        } label: {
+                            Label(item.definition.name, systemImage: item.definition.systemImage)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("diğer bölümler")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(themeManager.current.backgroundColor)
+    }
+
     var classicBottomBar: some View {
         Group {
             if tabs.count <= 5 {
