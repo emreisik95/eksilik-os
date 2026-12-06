@@ -45,4 +45,27 @@ class SourceCoverageTest < Minitest::Test
       assert_raises(RuntimeError) { source_coverage({}, root) }
     end
   end
+
+  def test_missing_or_empty_map_cannot_hide_an_executable_file
+    Dir.mktmpdir do |root|
+      file = File.join(root, 'Model.swift')
+      mapped = File.join(root, 'Counted.swift')
+      File.write(mapped, 'func count() -> Int { 1 }')
+      File.write(File.join(root, 'project.yml'), {
+        'targets' => { 'App' => { 'type' => 'application', 'sources' => [{ 'path' => '.' }] } }
+      }.to_yaml)
+      archive = { mapped => [{ 'isExecutable' => true, 'line' => 1, 'executionCount' => 1 }] }
+      File.write(file, 'enum Route { case topic(id: Int) }')
+      assert_equal 1, source_coverage(archive, root)[:executable]
+      ['struct Model { var count: Int { 42 } }', 'struct Model { let count = 42 }', 'print(42)'].each do |program|
+        File.write(file, program)
+        [archive, archive.merge(file => [])].each do |input|
+          error = assert_raises(RuntimeError) { source_coverage(input, root) }
+          assert_includes error.message, "Missing executable coverage for #{file}"
+        end
+      end
+      File.write(file, 'struct {')
+      assert_match(/Could not parse/, assert_raises(RuntimeError) { source_coverage(archive, root) }.message)
+    end
+  end
 end

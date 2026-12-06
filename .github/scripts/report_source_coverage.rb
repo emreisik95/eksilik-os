@@ -1,6 +1,16 @@
 #!/usr/bin/env ruby
 require 'json'
+require 'open3'
 require 'yaml'
+
+def verify_unmapped_source(path)
+  tree, diagnostics, status = Open3.capture3('swiftc', '-frontend', '-dump-parse', path)
+  raise "Could not parse #{path}: #{diagnostics}" unless status.success?
+  # Stored initializers, implemented bodies and top-level code need a coverage map.
+  if tree.match?(/\((?:brace_stmt\b|original_init=|top_level_code_decl\b)/)
+    raise "Missing executable coverage for #{path}"
+  end
+end
 
 # xccov's target totals can count one source line multiple times. The archive
 # records physical source lines, including shared files compiled into tests.
@@ -10,7 +20,7 @@ def source_coverage(archive, root)
     %w[application app-extension].include?(target.fetch('type'))
   end.flat_map do |target|
     target.fetch('sources').flat_map do |source|
-      path = File.join(root, source.fetch('path'))
+      path = File.expand_path(source.fetch('path'), root)
       File.directory?(path) ? Dir.glob(File.join(path, '**', '*.swift')) : [path]
     end
   end.select { |file| file.end_with?('.swift') }.uniq.sort
@@ -20,6 +30,7 @@ def source_coverage(archive, root)
   files = paths.to_h do |path|
     lines = (archive[path] || []).select { |line| line.fetch('isExecutable') }
     by_number = lines.group_by { |line| line.fetch('line') }
+    verify_unmapped_source(path) if by_number.empty?
     missed = by_number.map do |number, regions|
       number unless regions.any? { |region| region.fetch('executionCount').positive? }
     end.compact.sort
