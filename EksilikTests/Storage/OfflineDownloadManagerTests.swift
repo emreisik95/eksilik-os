@@ -158,7 +158,7 @@ final class OfflineDownloadManagerTests: XCTestCase {
         XCTAssertTrue(library.isEmpty)
     }
 
-    private func harness(
+    func harness(
         fileManager: FileManager = .default,
         firstPage: @escaping (TopicRequest) async throws -> EntryPageParser.ParsedPage = { _ in
             EntryPageParser.parse(html: DownloadFixture.page(number: 1), currentUsername: nil)
@@ -281,13 +281,13 @@ private final class UnwritableMediaStore: FileManager, @unchecked Sendable {
     }
 }
 
-private struct OfflineHarness {
+struct OfflineHarness {
     let manager: OfflineDownloadManager
     let store: OfflineTopicStore
     let transport: DownloadSession
 }
 
-private final class DownloadSession {
+final class DownloadSession {
     private(set) var session: URLSession?
 
     func connect(delegate: URLSessionDownloadDelegate, queue: OperationQueue) -> URLSession {
@@ -299,7 +299,7 @@ private final class DownloadSession {
     }
 }
 
-private final class RequestJournal: @unchecked Sendable {
+final class RequestJournal: @unchecked Sendable {
     private var values: [String: [URLRequest]] = [:]
     private let lock = NSLock()
 
@@ -318,7 +318,7 @@ private final class RequestJournal: @unchecked Sendable {
     }
 }
 
-private final class DownloadFixture: URLProtocol {
+final class DownloadFixture: URLProtocol {
     static let journal = RequestJournal()
 
     static func page(number: Int, title: String = "İkinci sayfa", image: String? = nil, pages: Int = 2) -> String {
