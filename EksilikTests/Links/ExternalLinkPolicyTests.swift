@@ -11,6 +11,32 @@ final class ExternalLinkPolicyTests: XCTestCase {
         XCTAssertFalse(marked.contains("\u{FE0F}"))
     }
 
+    func testHrefAttributeSyntaxPreservesTheOriginalMarkup() {
+        let marker = " " + ExternalLinkPolicy.textMarker
+        let original = """
+        Önce <A title="a>b" HREF = 'HTTP://example.com'>çağrı <em>yazı</em>
+        son</A>. <a href=https://example.com/path>iki</a> &amp; <a href="/entry">üç</a>.
+        """
+        let expected = """
+        Önce <A title="a>b" HREF = 'HTTP://example.com'>çağrı <em>yazı</em>
+        son\(marker)</A>. <a href=https://example.com/path>iki\(marker)</a> &amp; <a href="/entry">üç</a>.
+        """
+        XCTAssertEqual(ExternalLinkPolicy.addingTextMarkers(to: original), expected)
+        XCTAssertEqual(ExternalLinkPolicy.addingTextMarkers(to: expected), expected)
+    }
+
+    func testOnlyAnAnchorsOwnHTTPHrefGetsAMarker() {
+        let original = """
+        <a data-href="https://example.com" href="/entry">yerel</a>
+        <a title=' href="https://example.com" ' href="#p">başlık</a>
+        <a href="mailto:e@example.com">posta</a><a href="eksilik://home">ev</a>
+        <!-- <a href="https://example.com">yorum</a> -->
+        <span title='<a href="https://example.com">gizli</a>'>metin</span>
+        <script>let text = '<a href="https://example.com">örnek</a>'</script>
+        """
+        XCTAssertEqual(ExternalLinkPolicy.addingTextMarkers(to: original), original)
+    }
+
     func testSocialAndMediaLinksPreferInstalledNativeApps() throws {
         let urls = try [
             "https://x.com/example/status/1",
