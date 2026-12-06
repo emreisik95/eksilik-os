@@ -6,53 +6,10 @@ fail() {
     exit 1
 }
 
-app_marketing_version="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").dig("targets", "EksilikApp", "settings", "base", "MARKETING_VERSION")')"
-widget_marketing_version="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").dig("targets", "EksilikWidget", "settings", "base", "MARKETING_VERSION")')"
-app_build_number="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").dig("targets", "EksilikApp", "settings", "base", "CURRENT_PROJECT_VERSION")')"
-widget_build_number="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").dig("targets", "EksilikWidget", "settings", "base", "CURRENT_PROJECT_VERSION")')"
-
-[[ -n "$app_marketing_version" && "$app_marketing_version" == "$widget_marketing_version" ]] \
-    || fail "app and widget marketing versions must match"
-[[ -n "$app_build_number" && "$app_build_number" == "$widget_build_number" ]] \
-    || fail "app and widget build numbers must match"
-[[ -z "${RELEASE_VERSION:-}" || "$RELEASE_VERSION" == "$app_marketing_version" ]] \
-    || fail "release input version must match project.yml"
-[[ -z "${RELEASE_BUILD_NUMBER:-}" || "$RELEASE_BUILD_NUMBER" == "$app_build_number" ]] \
-    || fail "release input build number must match project.yml"
-
-grep -Eq '^[[:space:]]+PRODUCT_BUNDLE_IDENTIFIER: emre\.isik\.Eksilik$' project.yml \
-    || fail "app bundle identifier must match the existing App Store listing"
-grep -Eq '^[[:space:]]+PRODUCT_BUNDLE_IDENTIFIER: emre\.isik\.Eksilik\.widget$' project.yml \
-    || fail "widget bundle identifier must be nested under the existing App Store listing"
+release_coordinates="$(ruby .github/scripts/check_release_targets.rb project.yml)"
+IFS=$'\t' read -r app_marketing_version app_build_number <<< "$release_coordinates"
 grep -Fq '= "emre.isik.Eksilik"' .github/workflows/device-build.yml \
     || fail "device artifact verification must use the existing App Store bundle identifier"
-[[ "$(grep -Ec "^[[:space:]]+MARKETING_VERSION: \"${app_marketing_version//./\\.}\"$" project.yml)" -eq 2 ]] \
-    || fail "app and widget marketing versions must be declared explicitly"
-[[ "$(grep -Ec "^[[:space:]]+CURRENT_PROJECT_VERSION: \"${app_build_number}\"$" project.yml)" -eq 2 ]] \
-    || fail "app and widget build numbers must be declared explicitly"
-[[ "$(grep -Ec '^[[:space:]]+TARGETED_DEVICE_FAMILY: "1,2"$' project.yml)" -eq 2 ]] \
-    || fail "app and widget must preserve the existing iPhone and iPad device families"
-# shellcheck disable=SC2016
-grep -Fq 'CFBundleDisplayName: "ek$ilik"' project.yml \
-    || fail "widget display name is required by App Store validation"
-for orientation in \
-    UIInterfaceOrientationPortrait \
-    UIInterfaceOrientationPortraitUpsideDown \
-    UIInterfaceOrientationLandscapeLeft \
-    UIInterfaceOrientationLandscapeRight; do
-    grep -Fq -- "- $orientation" project.yml \
-        || fail "iPad multitasking orientation $orientation is missing"
-done
-[[ "$(grep -Ec '^[[:space:]]+CODE_SIGN_IDENTITY: "Apple Distribution"$' project.yml)" -eq 2 ]] \
-    || fail "release targets must use the Apple Distribution certificate"
-[[ "$(grep -Ec '^[[:space:]]+DEVELOPMENT_TEAM: "235UP83FJ4"$' project.yml)" -eq 2 ]] \
-    || fail "release signing team must match the existing App Store account"
-grep -Fq 'PROVISIONING_PROFILE_SPECIFIER: "Eksilik App Store AppGroups 2026"' project.yml \
-    || fail "app App Store provisioning profile is not configured"
-grep -Fq 'PROVISIONING_PROFILE_SPECIFIER: "Eksilik Widget App Store AppGroups 2026"' project.yml \
-    || fail "widget App Store provisioning profile is not configured"
-[[ "$(grep -Ec '^[[:space:]]+CODE_SIGN_ENTITLEMENTS: Eksilik(App|Widget)\.entitlements$' project.yml)" -eq 2 ]] \
-    || fail "app and widget App Group entitlements are not configured"
 for entitlements in EksilikApp.entitlements EksilikWidget.entitlements; do
     [[ -f "$entitlements" ]] || fail "$entitlements is missing"
     /usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$entitlements" 2>/dev/null \

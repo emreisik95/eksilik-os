@@ -46,6 +46,9 @@ jobs:
           bash .github/scripts/test_coverage_gate.sh
           ruby .github/scripts/test_source_coverage.rb
 
+      - name: Check release target settings
+        run: ruby .github/scripts/test_release_targets.rb
+
       - name: Test iPad simulator selection
         run: bash .github/scripts/test_tablet_simulator.sh
 
