@@ -38,6 +38,21 @@ final class TopicListParserTests: XCTestCase {
         XCTAssertEqual(topics[1].title, "diger baslik")
     }
 
+    func testCountBadgesCannotRemoveMatchingDigitsFromTitlesOrBlockRules() {
+        let html = """
+            <ul class="topic-list">
+            <li><a href="/formula--1">formula <em>1</em><small>1</small></a></li>
+            <li><a href="/number--2"><span class="count detail"><b>23</b></span> 2023</a></li>
+            <li><a href="/standalone--3">11</a></li>
+            </ul>
+            """
+        let all = TopicListParser.parse(html: html)
+        XCTAssertEqual(all.map(\.title), ["formula 1", "2023", "11"])
+        XCTAssertEqual(all.map(\.entryCount), ["1", "23", ""])
+        let filtered = TopicListParser.parse(html: html, isBlocked: { $0 == "formula 1" })
+        XCTAssertEqual(filtered.map(\.title), ["2023", "11"])
+    }
+
     func testBlockedTopicsFiltered() {
         let html = """
         <ul class="topic-list partial mobile">

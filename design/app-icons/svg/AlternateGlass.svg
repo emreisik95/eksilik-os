@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- cam: clear glass drop refracting a colourful blurred backdrop -->
+  <defs>
+    <filter id="b90" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1624" height="1624"><feGaussianBlur stdDeviation="90"/></filter>
+    <filter id="b30" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1624" height="1624"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="b10" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1624" height="1624"><feGaussianBlur stdDeviation="9"/></filter>
+    <g id="scene"><rect width="1024" height="1024" fill="#5B3DF5"/><g filter="url(#b90)"><circle cx="150" cy="180" r="330" fill="#FF5FA2"/><circle cx="900" cy="150" r="300" fill="#FFB03A"/><circle cx="880" cy="820" r="360" fill="#18C8F0"/><circle cx="180" cy="900" r="320" fill="#2E5BFF"/><circle cx="540" cy="520" r="170" fill="#C44BFF"/></g></g>
+    <clipPath id="d"><path d="M512,176 C584,312 752,434 752,622 A240,240 0 0 1 272,622 C272,434 440,312 512,176 Z"/></clipPath>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1" ><stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.25"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.9"/></linearGradient>
+    <linearGradient id="veil" x1="0" y1="0" x2="0.6" y2="1" ><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/><stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.34"/></linearGradient>
+  </defs>
+  <use xlink:href="#scene"/>
+  <path d="M512,176 C584,312 752,434 752,622 A240,240 0 0 1 272,622 C272,434 440,312 512,176 Z" transform="translate(0 44)" fill="#1B0B63" opacity=".45" filter="url(#b30)"/>
+  <g clip-path="url(#d)"><use xlink:href="#scene" transform="rotate(180 512 560)"/>
+  <path d="M512,176 C584,312 752,434 752,622 A240,240 0 0 1 272,622 C272,434 440,312 512,176 Z" fill="url(#veil)"/>
+  <path d="M512,176 C584,312 752,434 752,622 A240,240 0 0 1 272,622 C272,434 440,312 512,176 Z" fill="none" stroke="#FFFFFF" stroke-width="46" opacity=".55" filter="url(#b10)"/>
+  </g>
+  <path d="M512,176 C584,312 752,434 752,622 A240,240 0 0 1 272,622 C272,434 440,312 512,176 Z" fill="none" stroke="url(#rim)" stroke-width="9"/>
+  <path d="M352,626 C352,520 410,448 456,384" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round" opacity=".92"/><circle cx="366" cy="706" r="18" fill="#FFFFFF" opacity=".92"/>
+</svg>

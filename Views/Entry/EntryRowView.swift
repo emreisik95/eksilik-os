@@ -1,4 +1,4 @@
-// This production renderer intentionally keeps all eight entry families together
+// This production renderer intentionally keeps all entry families together
 // so previews and live rows cannot drift into separate implementations.
 // swiftlint:disable file_length
 import SwiftUI
@@ -8,37 +8,49 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     let entry: Entry
     let isEven: Bool
     let styleOverride: EntryLayoutStyle?
+    private let onNavigate: @MainActor (Route) -> Void
     let onFavorite: () -> Void
     let onUpvote: () -> Void
     let onDownvote: () -> Void
     let onOpenImages: ([String], Int) -> Void
+    let onDelete: (() -> Void)?
 
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var session: SessionManager
-    @EnvironmentObject var nav: NavigationCoordinator
     @EnvironmentObject var preferences: UserPreferences
     @ScaledMetric(relativeTo: .body) private var systemSpacingScale: CGFloat = 1
     @State private var showActions = false
     @State private var pendingRoute: Route?
     @State private var moderationMessage: String?
+    @State private var confirmsDelete = false
 
     init(
         entry: Entry,
         isEven: Bool,
         styleOverride: EntryLayoutStyle? = nil,
+        onNavigate: @escaping @MainActor (Route) -> Void,
         onFavorite: @escaping () -> Void,
         onUpvote: @escaping () -> Void,
         onDownvote: @escaping () -> Void,
-        onOpenImages: @escaping ([String], Int) -> Void
+        onOpenImages: @escaping ([String], Int) -> Void,
+        onDelete: (() -> Void)? = nil
     ) {
         self.entry = entry
         self.isEven = isEven
         self.styleOverride = styleOverride
+        self.onNavigate = onNavigate
         self.onFavorite = onFavorite
         self.onUpvote = onUpvote
         self.onDownvote = onDownvote
         self.onOpenImages = onOpenImages
+        self.onDelete = onDelete
     }
+
+    private var isOwnEntry: Bool {
+        session.isLoggedIn && entry.author.nick == session.username
+    }
+
+    private var canVote: Bool { session.isLoggedIn && !isOwnEntry }
 
     private var style: EntryLayoutStyle {
         EntryRowRenderingPolicy.style(
@@ -77,6 +89,25 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     var body: some View {
         rowContainer
             .confirmationDialog("", isPresented: $showActions) {
+                Group {
+                    if entry.canEdit {
+                        Button(L10n.Entry.edit) { pendingRoute = .editEntry(id: entry.id) }
+                    }
+                    if entry.canDelete && onDelete != nil {
+                        Button(L10n.Entry.delete, role: .destructive) { confirmsDelete = true }
+                    }
+                    if isOwnEntry && entry.likeCount > 0 {
+                        Button(EntryUsers.Kind.likes.title) {
+                            pendingRoute = .entryUsers(.likes, entryID: entry.id)
+                        }
+                    }
+                    if session.isLoggedIn && entry.favoriteCount > 0 {
+                        Button(EntryUsers.Kind.favorites.title) {
+                            pendingRoute = .entryUsers(.favorites, entryID: entry.id)
+                        }
+                    }
+                }
+
                 // Share
                 Button(L10n.Entry.shareLink) {
                     shareItems([entry.shareURL])
@@ -87,9 +118,17 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
                 Button(L10n.Entry.copyEntry) {
                     UIPasteboard.general.string = entry.contentHTML.strippingHTML
                 }
+                Button(L10n.Entry.copyNumber) {
+                    UIPasteboard.general.string = "#\(entry.id)"
+                }
+                if let slug = entry.seylerSlug {
+                    Button(L10n.Entry.openSeyler) {
+                        pendingRoute = .seylerArticle(url: "https://seyler.eksisozluk.com/\(slug)", title: "")
+                    }
+                }
 
                 // Actions requiring login
-                if session.isLoggedIn {
+                if canVote {
                     Button(L10n.Entry.sendMessage) {
                         pendingRoute = .composeMessage(
                             recipient: entry.author.nick,
@@ -102,11 +141,13 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
                     }
                 }
 
-                Button(L10n.Entry.reportEntry, role: .destructive) {
-                    pendingRoute = .webPage(
-                        url: entryURL,
-                        title: L10n.Entry.reportEntry
-                    )
+                if !isOwnEntry {
+                    Button(L10n.Entry.reportEntry, role: .destructive) {
+                        pendingRoute = .webPage(
+                            url: entryURL,
+                            title: L10n.Entry.reportEntry
+                        )
+                    }
                 }
 
                 Button(L10n.Entry.modlog) {
@@ -119,7 +160,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             }
             .onChange(of: pendingRoute) { route in
                 if let route {
-                    nav.push(route)
+                    onNavigate(route)
                     pendingRoute = nil
                 }
             }
@@ -131,11 +172,15 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             } message: {
                 Text(moderationMessage ?? "")
             }
+            .alert(L10n.Entry.deleteQuestion, isPresented: $confirmsDelete) {
+                Button(L10n.Entry.delete, role: .destructive) { onDelete?() }
+                Button(L10n.Entry.cancel, role: .cancel) {}
+            }
     }
 
     @ViewBuilder
     private var rowContainer: some View {
-        if style.family == .linkedIn {
+        if presentation.container == .card {
             rowContents
                 .background(themeManager.current.cellPrimaryColor)
                 .clipShape(RoundedRectangle(
@@ -163,6 +208,12 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
         switch style.family {
         case .classic:
             classicLayout
+        case .eksiApp:
+            eksiAppLayout
+        case .sukela:
+            sukelaLayout
+        case .eksiDeck:
+            eksiDeckLayout
         case .xFeed:
             xLayout
         case .instagram:
@@ -191,6 +242,188 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             actionBar
             layoutSeparator(height: 6)
         }
+    }
+
+    private var eksiAppLayout: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            VStack(alignment: .trailing, spacing: scaled(8)) {
+                entryContent
+                HStack(spacing: scaled(4)) {
+                    dropFavoriteButton
+                    compactVoteButtons
+                    Spacer()
+                    shareButton
+                    moreButton
+                }
+                signature(dateFirst: false, avatar: 36)
+            }
+            .padding(.horizontal, scaled(16))
+            .padding(.vertical, scaled(14))
+            layoutSeparator(height: 1)
+        }
+    }
+
+    private var sukelaLayout: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            VStack(alignment: .trailing, spacing: scaled(8)) {
+                entryContent
+                signature(dateFirst: true, avatar: 32)
+                HStack(spacing: scaled(4)) {
+                    Spacer()
+                    moreButton
+                    dropFavoriteButton
+                    compactVoteButtons
+                    shareButton
+                }
+            }
+            .padding(.horizontal, scaled(14))
+            .padding(.top, scaled(12))
+            .padding(.bottom, scaled(4))
+            layoutSeparator(height: 1)
+        }
+    }
+
+    private var eksiDeckLayout: some View {
+        VStack(alignment: .leading, spacing: scaled(8)) {
+            entryContent
+            HStack(spacing: scaled(2)) {
+                dropFavoriteButton
+                compactVoteButtons
+                moreButton
+                Spacer(minLength: scaled(4))
+                signature(dateFirst: false, avatar: nil)
+            }
+        }
+        .padding(.horizontal, scaled(14))
+        .padding(.vertical, scaled(12))
+    }
+
+    /// The right-aligned author and date the Ekşi clients close an entry with.
+    private func signature(dateFirst: Bool, avatar: CGFloat?) -> some View {
+        Button(action: openAuthor) {
+            HStack(spacing: scaled(10)) {
+                VStack(alignment: .trailing, spacing: scaled(2)) {
+                    if dateFirst { signatureDate }
+                    Text(entry.author.nick)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundColor(themeManager.current.accentColor)
+                    if !dateFirst { signatureDate }
+                }
+                .lineLimit(1)
+                if let avatar {
+                    entryAvatar(size: scaledAvatar(avatar))
+                }
+            }
+            .frame(minHeight: minimumActionTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(entry.author.nick), \(entry.date)")
+        .accessibilityHint("yazar profilini açar")
+    }
+
+    private var signatureDate: some View {
+        Text(entry.date)
+            .font(.caption)
+            .foregroundColor(secondaryTextColor)
+    }
+
+    private var dropFavoriteButton: some View {
+        Button(action: onFavorite) {
+            HStack(spacing: scaled(4)) {
+                Image(systemName: entry.isFavorited ? "drop.fill" : "drop")
+                Text("\(entry.favoriteCount)")
+            }
+            .font(.subheadline)
+            .foregroundColor(entry.isFavorited ? themeManager.current.accentColor : actionButtonColor)
+            .frame(minWidth: minimumActionTarget, minHeight: minimumActionTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(entry.isFavorited ? "favoriden çıkar" : "favoriye ekle")
+        .accessibilityValue("\(entry.favoriteCount) favori")
+    }
+
+    @ViewBuilder
+    private var compactVoteButtons: some View {
+        if canVote {
+            Button(action: onUpvote) {
+                HStack(spacing: scaled(4)) {
+                    Image(systemName: "chevron.up")
+                    likeCountText
+                }
+                .font(.subheadline)
+                .foregroundColor(entry.voteState == .upvoted
+                    ? themeManager.current.accentColor
+                    : actionButtonColor)
+                .frame(minWidth: minimumActionTarget, minHeight: minimumActionTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("şükela")
+            .accessibilityValue(likeCountDescription)
+            .accessibilityAddTraits(entry.voteState == .upvoted ? .isSelected : [])
+
+            Button(action: onDownvote) {
+                Image(systemName: "chevron.down")
+                    .foregroundColor(entry.voteState == .downvoted ? .red : actionButtonColor)
+                    .frame(width: minimumActionTarget, height: minimumActionTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("çok kötü")
+            .accessibilityAddTraits(entry.voteState == .downvoted ? .isSelected : [])
+        } else {
+            likeTally
+        }
+    }
+
+    private var likeCountDescription: String { "\(entry.likeCount) şükela" }
+
+    /// The site leaves the number out while nobody has liked an entry.
+    @ViewBuilder
+    private var likeCountText: some View {
+        if entry.likeCount > 0 {
+            Text("\(entry.likeCount)")
+                .lineLimit(1)
+        }
+    }
+
+    /// The like count where there is no vote button to carry it. Only the
+    /// author can see who the likes came from.
+    @ViewBuilder
+    private func likeTally<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+        if entry.likeCount > 0 {
+            if isOwnEntry {
+                Button {
+                    onNavigate(.entryUsers(.likes, entryID: entry.id))
+                } label: {
+                    label()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(likeCountDescription)
+                .accessibilityHint("şükela verenleri açar")
+            } else {
+                label()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(likeCountDescription)
+            }
+        }
+    }
+
+    private var likeTally: some View {
+        likeTally { likeTallyLabel }
+    }
+
+    private var likeTallyLabel: some View {
+        HStack(spacing: scaled(4)) {
+            Image(systemName: "chevron.up")
+            likeCountText
+        }
+        .font(.subheadline)
+        .foregroundColor(actionButtonColor)
+        .frame(minWidth: minimumActionTarget, minHeight: minimumActionTarget)
+        .contentShape(Rectangle())
     }
 
     private var xLayout: some View {
@@ -386,7 +619,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
 
     private var redditVoteRail: some View {
         VStack(spacing: 0) {
-            if session.isLoggedIn && entry.author.nick != session.username {
+            if canVote {
                 Button(action: onUpvote) {
                     Image(systemName: entry.voteState == .upvoted ? "arrow.up.circle.fill" : "arrow.up")
                         .foregroundColor(entry.voteState == .upvoted
@@ -395,26 +628,35 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
                 }
                 .buttonStyle(.plain)
                 .frame(width: minimumActionTarget, height: minimumActionTarget)
-            }
-            Button(action: onFavorite) {
-                Text("\(entry.favoriteCount)")
+                .accessibilityLabel("şükela")
+                .accessibilityValue(likeCountDescription)
+                Text(entry.likeCount > 0 ? "\(entry.likeCount)" : "oy")
                     .font(.caption.weight(.bold))
-                    .foregroundColor(entry.isFavorited ? .yellow : secondaryTextColor)
-            }
-            .buttonStyle(.plain)
-            .frame(width: minimumActionTarget, height: max(scaled(32), 32))
-            if session.isLoggedIn && entry.author.nick != session.username {
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundColor(entry.voteState == .upvoted
+                        ? themeManager.current.accentColor
+                        : secondaryTextColor)
+                    .frame(width: minimumActionTarget, height: max(scaled(32), 32))
+                    .accessibilityHidden(true)
                 Button(action: onDownvote) {
                     Image(systemName: entry.voteState == .downvoted ? "arrow.down.circle.fill" : "arrow.down")
                         .foregroundColor(entry.voteState == .downvoted ? .red : actionButtonColor)
                 }
                 .buttonStyle(.plain)
                 .frame(width: minimumActionTarget, height: minimumActionTarget)
+                .accessibilityLabel("çok kötü")
+            } else {
+                likeTally
             }
         }
+        .frame(width: minimumActionTarget)
     }
 
     private var rowBackgroundColor: Color {
+        if style.family == .eksiApp || (style.family == .sukela && isEven) {
+            return themeManager.current.backgroundColor
+        }
         if (style.family == .xFeed || style.family == .minimal) && !isEven {
             return themeManager.current.cellSecondaryColor
         }
@@ -429,31 +671,21 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             EntryTextView(
                 attributedText: entry.parsedContent,
                 onInternalLink: { link in
-                    guard let route = resolveInternalLink(link) else { return }
-                    Task { @MainActor in
-                        await Task.yield()
-                        nav.push(route)
-                    }
+                    Task { await openInternalLink(link) }
                 },
-                onImageLink: { imageURL in
-                    onOpenImages([imageURL], 0)
+                onImageLink: { link in
+                    let image = ImageGalleryPresentation.position(of: link, in: entry.imageURLs)
+                    onOpenImages(image.imageURLs, image.index)
                 }
             )
 
-            if !entry.imageURLs.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: scaled(8)) {
-                        ForEach(Array(entry.imageURLs.enumerated()), id: \.element) { index, urlStr in
-                            CachedRemoteImage(url: urlStr)
-                                .frame(width: imageSize.width, height: imageSize.height)
-                                .clipShape(RoundedRectangle(cornerRadius: scaled(8), style: .continuous))
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    onOpenImages(entry.imageURLs, index)
-                                }
-                        }
-                    }
-                }
+            EntryImageStrip(
+                imageURLs: entry.imageURLs,
+                size: imageSize,
+                cornerRadius: scaled(8),
+                spacing: scaled(8)
+            ) { index in
+                onOpenImages(entry.imageURLs, index)
             }
         }
     }
@@ -541,9 +773,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private var authorButton: some View {
-        Button {
-            nav.push(Route.profile(username: entry.author.nick))
-        } label: {
+        Button(action: openAuthor) {
             HStack(spacing: presentation.showsAvatar ? scaled(8) : 0) {
                 if presentation.showsAvatar, let avatarURL = entry.author.avatarURL {
                     CachedRemoteImage(url: avatarURL)
@@ -570,9 +800,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private func authorNameButton(font: Font) -> some View {
-        Button {
-            nav.push(Route.profile(username: entry.author.nick))
-        } label: {
+        Button(action: openAuthor) {
             Text(entry.author.nick)
                 .font(font)
                 .foregroundColor(themeManager.current.accentColor)
@@ -583,9 +811,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private func avatarOnlyButton(size: CGFloat) -> some View {
-        Button {
-            nav.push(Route.profile(username: entry.author.nick))
-        } label: {
+        Button(action: openAuthor) {
             entryAvatar(size: size)
         }
         .buttonStyle(.plain)
@@ -593,6 +819,10 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             width: max(size, minimumActionTarget),
             height: max(size, minimumActionTarget)
         )
+    }
+
+    func openAuthor() {
+        onNavigate(.profile(username: entry.author.nick))
     }
 
     private func scaledAvatar(_ size: CGFloat) -> CGFloat {
@@ -677,9 +907,14 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             }
             .buttonStyle(.plain)
 
-            if session.isLoggedIn && entry.author.nick != session.username {
+            if canVote {
                 Button(action: onUpvote) {
-                    Label("oyla", systemImage: entry.voteState == .upvoted ? "hand.thumbsup.fill" : "hand.thumbsup")
+                    Label(
+                        entry.likeCount > 0 ? "oyla \(entry.likeCount)" : "oyla",
+                        systemImage: entry.voteState == .upvoted ? "hand.thumbsup.fill" : "hand.thumbsup"
+                    )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .foregroundColor(entry.voteState == .upvoted
                             ? themeManager.current.accentColor
                             : actionButtonColor)
@@ -693,6 +928,8 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
                         .frame(maxWidth: .infinity, minHeight: max(minimumActionTarget, scaled(48)))
                 }
                 .buttonStyle(.plain)
+            } else {
+                likeTally
             }
 
             Button {
@@ -741,8 +978,8 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             .buttonStyle(.plain)
             .frame(minHeight: minimumActionTarget)
 
-            if session.isLoggedIn && entry.author.nick != session.username {
-                Button("[↑]", action: onUpvote)
+            if canVote {
+                Button(entry.likeCount > 0 ? "[↑ \(entry.likeCount)]" : "[↑]", action: onUpvote)
                     .foregroundColor(entry.voteState == .upvoted
                         ? themeManager.current.accentColor
                         : actionButtonColor)
@@ -750,6 +987,12 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
                 Button("[↓]", action: onDownvote)
                     .foregroundColor(entry.voteState == .downvoted ? .red : actionButtonColor)
                     .frame(minWidth: minimumActionTarget, minHeight: minimumActionTarget)
+            } else {
+                likeTally {
+                    Text("[↑ \(entry.likeCount)]")
+                        .foregroundColor(actionButtonColor)
+                        .frame(minHeight: minimumActionTarget)
+                }
             }
 
             Spacer()
@@ -778,18 +1021,24 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             .buttonStyle(.plain)
             .frame(minWidth: max(52, minimumActionTarget), minHeight: actionHeight)
 
-            if session.isLoggedIn && entry.author.nick != session.username {
+            if canVote {
                 Button(action: onUpvote) {
-                    Image(systemName: entry.voteState == .upvoted
-                        ? "chevron.up.circle.fill"
-                        : "chevron.up")
-                        .font(.system(size: actionIconSize, weight: .medium))
-                        .foregroundColor(entry.voteState == .upvoted
-                            ? themeManager.current.accentColor
-                            : actionButtonColor)
+                    HStack(spacing: scaled(5)) {
+                        Image(systemName: entry.voteState == .upvoted
+                            ? "chevron.up.circle.fill"
+                            : "chevron.up")
+                            .font(.system(size: actionIconSize, weight: .medium))
+                        likeCountText
+                            .font(.subheadline)
+                    }
+                    .foregroundColor(entry.voteState == .upvoted
+                        ? themeManager.current.accentColor
+                        : actionButtonColor)
                 }
                 .buttonStyle(.plain)
                 .frame(minWidth: max(48, minimumActionTarget), minHeight: actionHeight)
+                .accessibilityLabel("şükela")
+                .accessibilityValue(likeCountDescription)
 
                 Button(action: onDownvote) {
                     Image(systemName: entry.voteState == .downvoted
@@ -800,6 +1049,9 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
                 }
                 .buttonStyle(.plain)
                 .frame(minWidth: max(48, minimumActionTarget), minHeight: actionHeight)
+                .accessibilityLabel("çok kötü")
+            } else {
+                likeTally
             }
 
             Spacer()
@@ -813,6 +1065,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             }
             .buttonStyle(.plain)
             .frame(minWidth: max(48, minimumActionTarget), minHeight: actionHeight)
+            .accessibilityLabel(L10n.Entry.shareLink)
 
             Button {
                 showActions = true
@@ -823,6 +1076,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
             }
             .buttonStyle(.plain)
             .frame(minWidth: max(48, minimumActionTarget), minHeight: actionHeight)
+            .accessibilityLabel("daha fazla")
         }
         .padding(.horizontal, presentation.actionStyle == .quiet
             ? CGFloat(metrics.horizontalPadding) * systemSpacingScale
@@ -845,20 +1099,10 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
         scaled(presentation.actionStyle == .compact ? 16 : 17)
     }
 
-    private func resolveInternalLink(_ link: String) -> Route? {
-        switch InternalLinkPolicy.destination(for: link) {
-        case .topicLookup(let query):
-            guard let lookupLink = InternalLinkPolicy.topicLookupLink(for: query) else { return nil }
-            return .entryList(link: lookupLink, title: query)
-        case .topic(let link):
-            return .entryList(link: link, title: "")
-        case .profile(let username):
-            return .profile(username: username)
-        case .entry(let id):
-            return .entryById(id: id)
-        case nil:
-            return nil
-        }
+    func openInternalLink(_ link: String) async {
+        guard let route = Route(internalLink: link) else { return }
+        await Task.yield()
+        onNavigate(route)
     }
 
     private var entryURL: String {
@@ -884,23 +1128,11 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private func shareItems(_ items: [Any]) {
-        let av = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-           let root = windowScene.windows.first?.rootViewController {
-            if let popover = av.popoverPresentationController {
-                popover.sourceView = root.view
-                popover.sourceRect = CGRect(x: root.view.bounds.midX, y: root.view.bounds.midY, width: 0, height: 0)
-                popover.permittedArrowDirections = []
-            }
-            root.present(av, animated: true)
-        }
+        EntrySharing.present(items)
     }
 
     private func shareEntryScreenshot() {
-        let renderer = EntryScreenshotRenderer(entry: entry, theme: themeManager.current)
-        if let image = renderer.render() {
-            shareItems([image])
-        }
+        EntrySharing.presentScreenshot(of: entry, theme: themeManager.current)
     }
 }
 
@@ -923,7 +1155,8 @@ extension String {
 
 // MARK: - Screenshot Renderer
 
-private struct EntryScreenshotRenderer {
+@MainActor
+struct EntryScreenshotRenderer {
     let entry: Entry
     let theme: AppTheme
 
@@ -948,18 +1181,11 @@ private struct EntryScreenshotRenderer {
                 .foregroundColor(.gray)
         }
         .padding(16)
+        .frame(width: width, alignment: .leading)
         .background(theme.cellPrimaryColor)
-        .frame(width: width)
 
-        let controller = UIHostingController(rootView: contentView)
-        let size = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-        controller.view.bounds = CGRect(origin: .zero, size: size)
-        controller.view.backgroundColor = UIColor(theme.cellPrimaryColor)
-        controller.view.layoutIfNeeded()
-
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { _ in
-            controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
-        }
+        let renderer = ImageRenderer(content: contentView)
+        renderer.scale = UIScreen.main.scale
+        return renderer.uiImage
     }
 }

@@ -1,4 +1,5 @@
-{
-  "target": "EksilikApp.app",
-  "minimumLineCoverage": 16.0000
-}
+[
+  {"target": "EksilikApp.app", "minimumLineCoverage": 88},
+  {"target": "EksilikWidget.appex", "minimumLineCoverage": 95},
+  {"target": "First-party Swift source lines", "minimumLineCoverage": 88}
+]

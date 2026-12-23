@@ -8,7 +8,7 @@ struct WidgetTopicView: View {
 
     private var theme: WidgetTheme { entry.theme }
 
-    private var sourceLabel: String {
+    var sourceLabel: String {
         switch entry.source {
         case .gundem: return "gündem"
         case .bugun: return "bugün"
@@ -20,6 +20,10 @@ struct WidgetTopicView: View {
     }
 
     var body: some View {
+        content(for: family)
+    }
+
+    func content(for family: WidgetFamily) -> some View {
         Group {
             switch family {
             case .systemSmall:
@@ -32,7 +36,7 @@ struct WidgetTopicView: View {
                 mediumView
             }
         }
-        .privacySensitive(entry.source == .following)
+        .privacySensitive(entry.isPrivacySensitive)
     }
 
     private var smallView: some View {
@@ -61,7 +65,7 @@ struct WidgetTopicView: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .themedBackground(theme: theme)
+        .containerBackground(theme.bgColor, for: .widget)
     }
 
     private var mediumView: some View {
@@ -99,7 +103,7 @@ struct WidgetTopicView: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .themedBackground(theme: theme)
+        .containerBackground(theme.bgColor, for: .widget)
     }
 
     private var largeView: some View {
@@ -138,10 +142,10 @@ struct WidgetTopicView: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .themedBackground(theme: theme)
+        .containerBackground(theme.bgColor, for: .widget)
     }
 
-    private func deepLink(for topic: WidgetFeedItem) -> URL {
+    func deepLink(for topic: WidgetFeedItem) -> URL {
         if topic.link.isEmpty {
             return feedDeepLink
         }
@@ -175,16 +179,5 @@ struct WidgetTopicView: View {
         components.host = "feed"
         components.queryItems = [URLQueryItem(name: "source", value: source)]
         return components.url ?? URL(fileURLWithPath: "/")
-    }
-}
-
-extension View {
-    @ViewBuilder
-    func themedBackground(theme: WidgetTheme) -> some View {
-        if #available(iOSApplicationExtension 17.0, *) {
-            self.containerBackground(theme.bgColor, for: .widget)
-        } else {
-            self.background(theme.bgColor)
-        }
     }
 }

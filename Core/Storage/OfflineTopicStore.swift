@@ -149,9 +149,10 @@ actor OfflineTopicStore {
     func saveMedia(from temporaryURL: URL, topicID: String, sourceURL: String) throws -> URL {
         let destination = try mediaDestinationURL(topicID: topicID, sourceURL: sourceURL)
         if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
+            _ = try fileManager.replaceItemAt(destination, withItemAt: temporaryURL)
+        } else {
+            try fileManager.moveItem(at: temporaryURL, to: destination)
         }
-        try fileManager.moveItem(at: temporaryURL, to: destination)
         return destination
     }
 

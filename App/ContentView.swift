@@ -5,6 +5,8 @@ struct ContentView: View {
     @EnvironmentObject var session: SessionManager
     @EnvironmentObject private var deepLinkRouter: DeepLinkRouter
     @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var eventsNavigation = NavigationCoordinator()
+    @ObservedObject private var unread = UnreadMonitor.shared
 
     var body: some View {
         TabView(selection: mainTabSelection) {
@@ -17,20 +19,26 @@ struct ContentView: View {
                     .badge(
                         MessageNotificationPolicy.badgeValue(
                             for: tab,
-                            hasUnreadMessages: session.hasUnreadMessages
+                            hasUnreadMessages: session.hasUnreadMessages,
+                            hasUnreadEvents: session.hasUnreadEvents
                         ) ?? 0
                     )
             }
         }
         .tint(themeManager.current.accentColor)
-        .task(id: scenePhase) {
-            await refreshUnreadMessageBadgeIfNeeded()
+        .unreadPermissionAlert(unread)
+        .task(id: UnreadPolling(scenePhase: scenePhase, isLoggedIn: session.isLoggedIn)) {
+            await pollUnread()
         }
     }
 
     private var mainTabSelection: Binding<MainTab> {
         Binding(
-            get: { deepLinkRouter.selectedMainTab },
+            get: {
+                // A notification can name a tab that a signed-out app does not show.
+                let tab = deepLinkRouter.selectedMainTab
+                return MainTab.visibleTabs(isLoggedIn: session.isLoggedIn).contains(tab) ? tab : .home
+            },
             set: { deepLinkRouter.selectMainTab($0) }
         )
     }
@@ -58,19 +66,20 @@ struct ContentView: View {
         return tab.title
     }
 
-    private func refreshUnreadMessageBadgeIfNeeded() async {
-        guard scenePhase == .active, session.isLoggedIn else { return }
-        _ = try? await MessageService().fetchMessages()
+    private func pollUnread() async {
+        guard session.isLoggedIn else { return }
+        if scenePhase == .background { unread.scheduleBackgroundRefresh() }
+        while scenePhase == .active, !Task.isCancelled {
+            await unread.refresh()
+            try? await Task.sleep(nanoseconds: 120_000_000_000)
+        }
     }
 
     private var eventsTab: some View {
-        NavigationStack {
-            TopicListView(listType: .events)
-                .navigationTitle(L10n.Tab.events)
-                .navigationBarTitleDisplayMode(.inline)
-                .navigationDestination(for: Route.self) { route in
-                    destinationView(for: route)
-                }
+        RouteNavigationSplitView(coordinator: eventsNavigation) {
+            EventsView()
+        } detail: {
+            EmptyStateView(message: "okumak için bir başlık seç")
         }
     }
 
@@ -79,7 +88,7 @@ struct ContentView: View {
         if session.isLoggedIn, let username = session.username, !username.isEmpty {
             ProfileView(username: username, isRoot: true)
         } else {
-            NavigationStack {
+            RouteNavigationStack {
                 VStack(spacing: 16) {
                     Image(systemName: "person.crop.circle")
                         .font(.system(size: 48))
@@ -98,10 +107,12 @@ struct ContentView: View {
                 .background(themeManager.current.backgroundColor.ignoresSafeArea())
                 .navigationTitle(L10n.Auth.login)
                 .navigationBarTitleDisplayMode(.inline)
-                .navigationDestination(for: Route.self) { route in
-                    destinationView(for: route)
-                }
             }
         }
     }
+}
+
+private struct UnreadPolling: Equatable {
+    let scenePhase: ScenePhase
+    let isLoggedIn: Bool
 }

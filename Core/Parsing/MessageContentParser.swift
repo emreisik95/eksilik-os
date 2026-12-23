@@ -18,7 +18,41 @@ struct MessageContentParser {
         }
     }
 
+    /// The thread id to request earlier messages with, when the conversation
+    /// page holds only its newest messages.
+    static func olderMessagesThreadID(html: String) -> String? {
+        normalized(HTMLParser.parse(html)?.at_css("#msg-load-older")?["data-thread-id"]).nilIfEmpty
+    }
+
+    static func participantAvatarURL(html: String) -> String? {
+        ImageURLNormalizer.avatar(HTMLParser.parse(html)?.at_css(".msg-thread-avatar")?["src"])
+    }
+
+    /// A batch of earlier messages, which the server renders as bare rows. Nil
+    /// when the response is not such a batch.
+    static func parseOlderMessages(
+        html: String,
+        currentUsername: String?,
+        participant: String?
+    ) -> (messages: [Message], hasMore: Bool)? {
+        guard let doc = HTMLParser.parse(html), let meta = doc.at_css(".msg-older-meta") else { return nil }
+        let messages = doc.css(".msg-row").enumerated().map { index, row in
+            parseArticle(row, index: index, currentUsername: currentUsername, participant: participant)
+        }
+        return (messages, meta["data-has-more"]?.lowercased() == "true")
+    }
+
+    /// Whether the page is a conversation without messages, as opposed to a
+    /// page whose markup this parser does not know.
+    static func isEmptyConversation(html: String) -> Bool {
+        guard let doc = HTMLParser.parse(html), doc.at_css(".msg-row") == nil else { return false }
+        return doc.at_css("#msg-thread-body, #message-thread, ul[id^=message-thread], .message-thread") != nil
+    }
+
     private static func articleElements(in document: Kanna.HTMLDocument) -> [Kanna.XMLElement] {
+        let rows = Array(document.css("#msg-thread-body .msg-row"))
+        if !rows.isEmpty { return rows }
+
         let current = Array(document.css("#message-thread article"))
         if !current.isEmpty { return current }
 
@@ -33,7 +67,7 @@ struct MessageContentParser {
         currentUsername: String?,
         participant: String?
     ) -> Message {
-        let paragraph = article.at_css("p")
+        let paragraph = article.at_css(".msg-bubble-text") ?? article.at_css("p")
         let content = paragraph?.toHTML
             ?? paragraph?.text
             ?? article.at_css(".message-content")?.text
@@ -55,15 +89,26 @@ struct MessageContentParser {
             contentHTML: content,
             contentText: HTMLPlainText.render(content),
             sender: sender,
-            date: normalized(article.at_css("time")?.text),
+            date: messageDate(for: article),
             direction: direction
         )
     }
 
+    /// Message rows show only the time and leave the day to separators between
+    /// them, so the day comes from the machine-readable timestamp.
+    private static func messageDate(for article: Kanna.XMLElement) -> String {
+        guard let time = article.at_css("time") else { return "" }
+        let shown = normalized(time.text)
+        guard article.className?.split(separator: " ").contains("msg-row") == true,
+              let day = time["datetime"]?.split(separator: "T").first?.split(separator: "-"),
+              day.count == 3 else { return shown }
+        return "\(day[2]).\(day[1]).\(day[0]) \(shown)"
+    }
+
     private static func messageDirection(for article: Kanna.XMLElement) -> MessageDirection {
         let classNames = article.className?.lowercased().split(separator: " ") ?? []
-        if classNames.contains("incoming") { return .incoming }
-        if classNames.contains("outgoing") { return .outgoing }
+        if classNames.contains("incoming") || classNames.contains("from-them") { return .incoming }
+        if classNames.contains("outgoing") || classNames.contains("from-me") { return .outgoing }
         return .unknown
     }
 

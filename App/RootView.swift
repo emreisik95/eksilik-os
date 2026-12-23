@@ -76,6 +76,9 @@ struct RootView: View {
         .environmentObject(deepLinkRouter)
         .preferredColorScheme(themeManager.current.colorScheme)
         .onOpenURL { deepLinkRouter.handle($0) }
+        .onReceive(QuickActionCenter.shared.$pendingURL.receive(on: RunLoop.main)) { _ in
+            if let url = QuickActionCenter.shared.consume() { deepLinkRouter.handle(url) }
+        }
         .task { await bootstrapWithOfflineFallback() }
     }
 

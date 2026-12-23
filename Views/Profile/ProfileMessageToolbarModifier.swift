@@ -1,16 +1,16 @@
 import SwiftUI
 
 struct ProfileMessageToolbarModifier: ViewModifier {
-    let isRoot: Bool
+    let openMessages: () -> Void
 
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var session: SessionManager
 
     func body(content: Content) -> some View {
         content.toolbar {
-            if isRoot && session.isLoggedIn {
+            if session.isLoggedIn {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    NavigationLink(value: Route.messageList) {
+                    Button(action: openMessages) {
                         Image(systemName: session.hasUnreadMessages ? "envelope.badge.fill" : "envelope")
                             .foregroundColor(messageColor)
                     }

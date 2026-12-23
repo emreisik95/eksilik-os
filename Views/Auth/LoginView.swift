@@ -19,15 +19,12 @@ struct LoginWebView: UIViewRepresentable {
     let onLoginSuccess: (_ username: String?) -> Void
 
     func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let webView = EksiWebBrowser.makeWebView()
         webView.navigationDelegate = context.coordinator
-        webView.customUserAgent = EksiRouter.defaultHeaders["User-Agent"]
 
         Task { @MainActor in
-            CookiePersistence.restore()
-            await CookiePersistence.injectIntoWebView()
+            CookiePersistence.shared.restore()
+            await CookiePersistence.shared.injectIntoWebView()
             if let url = URL(string: EksiRouter.baseURL + EksiEndpoint.login.path) {
                 webView.load(URLRequest(url: url))
             }
@@ -69,13 +66,11 @@ struct LoginWebView: UIViewRepresentable {
 
         private func syncCookiesAndFinish(webView: WKWebView, username: String?) {
             webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-                let hasAuthCookie = LoginFlowPolicy.hasAuthCookie(in: cookies)
+                let persistence = CookiePersistence.shared
+                let hasAuthCookie = LoginFlowPolicy.hasAuthCookie(in: cookies.filter(persistence.shouldMirror))
                 guard hasAuthCookie else { return }
 
-                for cookie in cookies {
-                    HTTPCookieStorage.shared.setCookie(cookie)
-                }
-                CookiePersistence.save()
+                persistence.saveBrowserCookies(cookies)
 
                 let completion = LoginFlowPolicy.Completion.authenticated(username: username)
                 if LoginFlowPolicy.shouldRecoverUsername(

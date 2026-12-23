@@ -20,11 +20,16 @@ actor ImagePipeline {
 
     private let memoryCache = NSCache<NSURL, UIImage>()
     private let session: URLSession
+    private let resolver: SozlukImageResolver
     private var inFlight: [URL: Task<UIImage, Error>] = [:]
 
-    private init() {
+    init(session: URLSession = ImagePipeline.makeSession(), resolver: SozlukImageResolver = .shared) {
+        self.session = session
+        self.resolver = resolver
         memoryCache.totalCostLimit = 64 * 1024 * 1024
+    }
 
+    private static func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.default
         configuration.httpCookieStorage = HTTPCookieStorage.shared
         configuration.httpShouldSetCookies = true
@@ -36,7 +41,7 @@ actor ImagePipeline {
         configuration.requestCachePolicy = .returnCacheDataElseLoad
         configuration.timeoutIntervalForRequest = 30
         configuration.timeoutIntervalForResource = 60
-        session = URLSession(configuration: configuration)
+        return URLSession(configuration: configuration)
     }
 
     func image(for url: URL) async throws -> UIImage {
@@ -48,13 +53,15 @@ actor ImagePipeline {
         }
 
         let session = self.session
+        let resolver = self.resolver
         let task = Task<UIImage, Error> {
-            var request = URLRequest(url: url)
+            var request = URLRequest(url: try await resolver.downloadURL(for: url))
             request.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
             request.setValue(ImageRequestPolicy.referer(for: url), forHTTPHeaderField: "Referer")
             let (data, response) = try await session.data(for: request)
             guard let response = response as? HTTPURLResponse,
                   (200...299).contains(response.statusCode) else {
+                await resolver.forget(url)
                 throw ImagePipelineError.invalidResponse
             }
             guard let image = UIImage(data: data) else {

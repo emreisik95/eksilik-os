@@ -9,17 +9,23 @@ Reklamsız, açık kaynak ekşi sözlük iOS istemcisi.
 
 ## Özellikler / Features
 
-- **9 sekme** — gündem, bugün, debe, tarihte bugün, son, takip, kenar, çaylaklar, çöp
+- **11 sekme** — ekşi şeyler, gündem, bugün, debe, tarihte bugün, son, takip, kenar, çaylaklar, çöp, başıboşlar
 - **DEBE** — accordion görünüm, tıklayarak entry genişletme
-- **Profil** — avatar, rozetler, istatistikler, entry listesi (favori/şükela/eksi/silme)
+- **Profil** — avatar, istatistikler, entry listesi (favori/şükela/eksi/silme), rozetler sayfası, takip listeleri
 - **5 tema** — gece, gündüz, klasik, x, oled
 - **Gelişmiş filtreleme** — tam eşleşme, içeren, regex ile başlık engelleme
 - **Entry filtreleri** — bugün, şükela (zamanlı), ekşi şeyler, linkler, görseller, çaylaklar, başlıkta arama
 - **Filtre güvenli sayfalama** — bugün/şükela/yazar/arama kapsamı sayfa değiştirirken korunur
 - **Görsel galeri** — önbellekli ön yükleme, tam ekran görüntüleme, kaydırma ve yakınlaştırma
 - **Çevrimdışı okuma** — normal veya şükela içerikten ilk 5, ilk 10 ya da tüm sayfaları arka planda indirme
+- **Paylaşım** — başlık, entry ve profil bağlantısını paylaşma ya da kopyalama
+- **Yazar ilişkileri** — takip, sessize alma, başlıklarını engelleme, engelleme ve listelerini yönetme
+- **Detaylı arama** — kelime, yazar, tarih aralığı, şükela ve favori süzgeçleri
 - **Kanal listesi** — arama sayfasında kanallar ve takip etme
-- **Entry aksiyonları** — paylaş, mesaj gönder, modlog, yazar engelle
+- **Entry aksiyonları** — paylaş, mesaj gönder, modlog, yazar engelle, kendi entry'ni düzeltme ve silme
+- **Şükela sayıları** — her entry'de şükela sayısı, kendi entry'lerinde şükelalayanlar listesi
+- **İstatistikler** — sitenin en beğenilenler ve yazar listeleri, arama sayfasından
+- **Olay ve mesaj bildirimleri** — sekmede işaret, isteğe bağlı bildirim; sunucu yok, zamanı iOS belirler
 - **Alternatif ikonlar** — varsayılan, açık, klasik
 - **Cookie kalıcılığı** — oturum yeniden başlatmalarda korunur
 - **Widget** — ana ekranda gündem başlıkları (küçük/orta/büyük)
@@ -50,35 +56,7 @@ open EksilikApp.xcodeproj
 SPM bağımlılıkları Xcode tarafından otomatik çözülür.
 SPM dependencies are resolved automatically by Xcode.
 
-### Bağımlılıklar / Dependencies
-
-- [Kanna](https://github.com/tid-kijyun/Kanna) 5.3.0 — HTML parsing
-- [KeychainAccess](https://github.com/kishikawakatsumi/KeychainAccess) 4.2.2 — Secure storage
-
-## Mimari / Architecture
-
-```
-App → Views → ViewModels → Services → Core (Network/Parsing/Auth/Theme/Nav/Storage) → Models
-```
-
-- **SwiftUI** + **MVVM**
-- **async/await** ağ katmanı / network layer
-- **Kanna** ile HTML parsing (web API yok, HTML scraping)
-- **WKWebView** Cloudflare bypass + cookie yönetimi
-- **NavigationStack** (iOS 16+) ile programatik navigasyon
-- Atomik dosya deposu + arka plan `URLSession` ile devam edebilir çevrimdışı indirmeler
-
-## Doğrulama / Verification
-
-Çekirdek ayrıştırıcı, URL, sayfalama ve çevrimdışı depolama kontrolleri Xcode olmadan da çalıştırılabilir:
-
-```bash
-swift run EksilikCoreHarness
-```
-
-Tam uygulama derlemesi ve simülatör testleri için eksiksiz Xcode kurulumu gerekir.
-
-Katkılar test güdümlü ilerler: üretim Swift değişiklikleri karşılık gelen test değişikliğiyle birlikte gelmeli ve coverage mevcut tabanın altına düşmemelidir. Ayrıntılar için [CONTRIBUTING.md](CONTRIBUTING.md), güvenlik bildirimleri için [SECURITY.md](SECURITY.md) dosyasına bakın.
+Katkıda bulunmak ve testleri çalıştırmak için [katkı rehberine](CONTRIBUTING.md), güvenlik bildirimleri için [güvenlik politikasına](SECURITY.md) bakın.
 
 ## Temalar / Themes
 

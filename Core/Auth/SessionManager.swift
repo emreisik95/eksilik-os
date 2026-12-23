@@ -15,11 +15,22 @@ final class SessionManager: ObservableObject {
 
     private static let profileAvatarURLKey = "profileAvatarURL"
 
-    private init() {
-        isLoggedIn = UserDefaults.standard.bool(forKey: "isLoggedIn")
-        username = UserDefaults.standard.string(forKey: "username")
-        isPaidMember = UserDefaults.standard.bool(forKey: "isPaidMember")
-        profileAvatarURL = UserDefaults.standard.string(forKey: Self.profileAvatarURLKey)
+    private let defaults: UserDefaults
+    private let client: HTTPClient
+    private let clearLocalData: () -> Void
+
+    init(
+        defaults: UserDefaults = .standard,
+        client: HTTPClient = .shared,
+        clearLocalData: @escaping () -> Void = SessionPrivacyCleanup.perform
+    ) {
+        self.defaults = defaults
+        self.client = client
+        self.clearLocalData = clearLocalData
+        isLoggedIn = defaults.bool(forKey: "isLoggedIn")
+        username = defaults.string(forKey: "username")
+        isPaidMember = defaults.bool(forKey: "isPaidMember")
+        profileAvatarURL = defaults.string(forKey: Self.profileAvatarURLKey)
     }
 
     func updateFromHTML(_ html: String) {
@@ -47,8 +58,10 @@ final class SessionManager: ObservableObject {
 
         isLoggedIn = state.isLoggedIn
         username = state.username
-        hasUnreadMessages = state.hasUnreadMessages
-        hasUnreadEvents = state.hasUnreadEvents
+        // Pages come without their unread lights, so a page can turn one on but
+        // its silence says nothing. `applyUnread` is what turns them off.
+        if state.hasUnreadMessages { hasUnreadMessages = true }
+        if state.hasUnreadEvents { hasUnreadEvents = true }
         csrfToken = MessageSendPolicy.retainedToken(current: csrfToken, incoming: state.csrfToken)
 
         // Detect paid membership: free users see subscription prompts
@@ -58,11 +71,17 @@ final class SessionManager: ObservableObject {
             isPaidMember = false
         }
 
-        UserDefaults.standard.set(state.isLoggedIn, forKey: "isLoggedIn")
-        UserDefaults.standard.set(isPaidMember, forKey: "isPaidMember")
+        defaults.set(state.isLoggedIn, forKey: "isLoggedIn")
+        defaults.set(isPaidMember, forKey: "isPaidMember")
         if let name = state.username {
-            UserDefaults.standard.set(name, forKey: "username")
+            defaults.set(name, forKey: "username")
         }
+    }
+
+    func applyUnread(_ status: UnreadStatus) {
+        guard isLoggedIn else { return }
+        if hasUnreadMessages != status.hasMessages { hasUnreadMessages = status.hasMessages }
+        if hasUnreadEvents != status.hasEvents { hasUnreadEvents = status.hasEvents }
     }
 
     func onLoginSuccess(username: String? = nil) {
@@ -75,9 +94,9 @@ final class SessionManager: ObservableObject {
                 clearProfileAvatar()
             }
             self.username = name
-            UserDefaults.standard.set(name, forKey: "username")
+            defaults.set(name, forKey: "username")
         }
-        UserDefaults.standard.set(true, forKey: "isLoggedIn")
+        defaults.set(true, forKey: "isLoggedIn")
     }
 
     func updateProfileIdentity(username profileUsername: String, avatarURL: String?) {
@@ -89,15 +108,15 @@ final class SessionManager: ObservableObject {
         let normalized = avatarURL?.trimmingCharacters(in: .whitespacesAndNewlines)
         profileAvatarURL = normalized?.isEmpty == false ? normalized : nil
         if let profileAvatarURL {
-            UserDefaults.standard.set(profileAvatarURL, forKey: Self.profileAvatarURLKey)
+            defaults.set(profileAvatarURL, forKey: Self.profileAvatarURLKey)
         } else {
-            UserDefaults.standard.removeObject(forKey: Self.profileAvatarURLKey)
+            defaults.removeObject(forKey: Self.profileAvatarURLKey)
         }
     }
 
     func logout() {
         Task {
-            _ = try? await HTTPClient.shared.fetchHTML(for: .logout)
+            _ = try? await client.fetchHTML(for: .logout)
         }
         clearSession()
     }
@@ -109,15 +128,15 @@ final class SessionManager: ObservableObject {
         hasUnreadEvents = false
         csrfToken = nil
         isPaidMember = false
-        UserDefaults.standard.set(false, forKey: "isLoggedIn")
-        UserDefaults.standard.set(false, forKey: "isPaidMember")
-        UserDefaults.standard.removeObject(forKey: "username")
+        defaults.set(false, forKey: "isLoggedIn")
+        defaults.set(false, forKey: "isPaidMember")
+        defaults.removeObject(forKey: "username")
         clearProfileAvatar()
-        SessionPrivacyCleanup.perform()
+        clearLocalData()
     }
 
     private func clearProfileAvatar() {
         profileAvatarURL = nil
-        UserDefaults.standard.removeObject(forKey: Self.profileAvatarURLKey)
+        defaults.removeObject(forKey: Self.profileAvatarURLKey)
     }
 }

@@ -18,6 +18,8 @@ struct TopicListContentView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var blockedStore: BlockedTopicStore
     @ObservedObject var viewModel: TopicListViewModel
+    @ObservedObject private var history = ReadingHistoryStore.shared
+    @ObservedObject private var experience = ReadingExperienceStore.shared
     var emptyMessage: String = L10n.Common.noTopics
 
     var body: some View {
@@ -47,15 +49,15 @@ struct TopicListContentView: View {
     private var topicList: some View {
         List {
             ForEach(Array(viewModel.topics.enumerated()), id: \.element.id) { index, topic in
-                NavigationLink(value: Route.entryList(link: topic.link, title: topic.title)) {
-                    TopicRowView(topic: topic, isEven: index % 2 == 0)
+                RouteLink(route: .entryList(link: topic.link, title: topic.title)) {
+                    TopicRowView(
+                        topic: topic,
+                        isEven: index % 2 == 0,
+                        isRead: experience.dimsReadTopics && history.isRead(link: topic.link)
+                    )
                 }
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                .listRowBackground(
-                    index % 2 == 0
-                    ? themeManager.current.cellPrimaryColor
-                    : themeManager.current.cellSecondaryColor
-                )
+                .modifier(TopicListRowStyle(isEven: index % 2 == 0))
                 .swipeActions(edge: .leading) {
                     Button(L10n.Home.block) {
                         viewModel.blockTopic(topic.title)
@@ -63,6 +65,15 @@ struct TopicListContentView: View {
                     .tint(themeManager.current.accentColor)
                 }
                 .contextMenu {
+                    PageShareButtons(url: TopicRequest(link: topic.link).shareURL, shareTitle: "başlığı paylaş")
+                    Divider()
+                    if history.isRead(link: topic.link) {
+                        Button {
+                            history.markUnread(link: topic.link)
+                        } label: {
+                            Label("okunmadı olarak işaretle", systemImage: "circle")
+                        }
+                    }
                     Button {
                         blockedStore.addRule(FilterRule(id: UUID(), pattern: topic.title, type: .exact, isEnabled: true))
                         viewModel.topics.removeAll { $0.title == topic.title }
@@ -96,17 +107,17 @@ struct TopicListContentView: View {
     }
 }
 
-@ViewBuilder
+@MainActor @ViewBuilder
 // swiftlint:disable:next cyclomatic_complexity function_body_length
-func destinationView(for route: Route) -> some View {
+func destinationView(for route: Route, onNavigate: @escaping @MainActor (Route) -> Void) -> some View {
     Group {
         switch route {
         case .topicList(let link, let title):
             ChannelTopicListView(link: link, title: title)
         case .entryList(let link, let title):
-            EntryListView(link: link, title: title)
+            EntryListView(link: link, title: title, onNavigate: onNavigate)
         case .entryById(let id):
-            EntryListView(link: "entry/\(id)", title: "")
+            EntryListView(link: "entry/\(id)", title: "", onNavigate: onNavigate)
         case .topicFeed(let source):
             switch source {
             case "gundem":
@@ -126,12 +137,28 @@ func destinationView(for route: Route) -> some View {
             }
         case .profile(let username):
             ProfileView(username: username)
+        case .profileConnections(let path, let title):
+            ProfileConnectionsView(path: path, title: title)
+        case .profileExtra(let kind, let username):
+            ProfileExtraView(kind: kind, username: username)
+        case .badges(let username):
+            ProfileBadgesView(username: username)
+        case .advancedSearch:
+            AdvancedSearchView()
+        case .advancedSearchResults(let query):
+            AdvancedSearchResultsView(query: query)
+        case .statistics(let path?, let title):
+            StatisticsPageView(path: path, title: title)
+        case .statistics(nil, _):
+            StatisticsIndexView()
         case .messageList:
             MessageListView()
         case .composeEntry(let link):
             EntryComposeView(topicLink: link)
-        case .favoriteUsers(let entryId):
-            FavoriteUsersView(entryId: entryId)
+        case .editEntry(let id):
+            EntryComposeView(editing: id)
+        case .entryUsers(let kind, let entryID):
+            EntryUsersView(kind: kind, entryID: entryID)
         case .messageThread(let link, let title):
             MessageThreadView(link: link, title: title)
         case .seylerArticle(let urlString, _):

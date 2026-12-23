@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- kedi: black cat peeking in, with sour green eyes and drop pupils -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1" ><stop offset="0" stop-color="#FFC05C" stop-opacity="1"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="1"/></linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1" ><stop offset="0" stop-color="#2B2735" stop-opacity="1"/><stop offset="1" stop-color="#0F0D16" stop-opacity="1"/></linearGradient>
+    <radialGradient id="eye" cx="0.5" cy="0.5" r="0.6" ><stop offset="0" stop-color="#E9FF7A" stop-opacity="1"/><stop offset="0.7" stop-color="#9BE22D" stop-opacity="1"/><stop offset="1" stop-color="#5DA814" stop-opacity="1"/></radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="512" cy="470" r="360" fill="#FFE2A3" opacity=".55"/>
+  <path d="M150,1040 C120,860 130,700 168,560 C160,430 176,300 214,208 C226,182 250,182 270,200 C330,252 382,316 420,384 C480,370 544,370 604,384 C642,316 694,252 754,200 C774,182 798,182 810,208 C848,300 864,430 856,560 C894,700 904,860 874,1040 Z" fill="url(#fur)"/>
+  <path d="M236,282 C222,350 216,410 216,456 C254,418 298,392 340,380 C312,340 274,304 236,282 Z M788,282 C802,350 808,410 808,456 C770,418 726,392 684,380 C712,340 750,304 788,282 Z" fill="#E88BA0"/>
+  <g transform="translate(340 640) scale(1 1)"><path d="M-112,14 C-84,-74 40,-104 108,-30 C92,66 -34,104 -112,14 Z" fill="url(#eye)"/><path d="M0,-74 C16,-42 34,-14 34,16 A34,34 0 0 1 -34,16 C-34,-14 -16,-42 0,-74 Z" fill="#0D0B14"/><circle cx="-16" cy="-20" r="13" fill="#FFFFFF"/></g>
+  <g transform="translate(684 640) scale(-1 1)"><path d="M-112,14 C-84,-74 40,-104 108,-30 C92,66 -34,104 -112,14 Z" fill="url(#eye)"/><path d="M0,-74 C16,-42 34,-14 34,16 A34,34 0 0 1 -34,16 C-34,-14 -16,-42 0,-74 Z" fill="#0D0B14"/><circle cx="16" cy="-20" r="13" fill="#FFFFFF"/></g>
+  <path d="M474,756 C490,744 534,744 550,756 C548,784 526,800 512,804 C498,800 476,784 474,756 Z" fill="#F29AAE"/>
+  <path d="M512,804 V836 C500,870 456,874 436,850 M512,836 C524,870 568,874 588,850" fill="none" stroke="#6D6680" stroke-width="12" stroke-linecap="round"/>
+  <path d="M292,806 L92,776 M292,846 L96,872 M732,806 L932,776 M732,846 L928,872" stroke="#FFF3DC" stroke-width="10" stroke-linecap="round"/>
+</svg>

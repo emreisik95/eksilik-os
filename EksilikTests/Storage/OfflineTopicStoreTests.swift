@@ -76,6 +76,71 @@ final class OfflineTopicStoreTests: XCTestCase {
         XCTAssertTrue(reloadedState.hidesReadEntries)
     }
 
+    func testTopicWithoutReadStatePreservesNewReadMarksAcrossPageSavesAndReload() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = OfflineTopicStore(rootURL: root)
+        let folder = root.appendingPathComponent("saved-topic")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let manifestJSON = """
+        {"id":"saved-topic","title":"test","request":{"path":"test--42","queryItems":[]},
+         "contentMode":"normal","pageLimit":"fivePages","totalPages":2,"completedPages":[],
+         "createdAt":"2025-01-01T00:00:00Z","updatedAt":"2025-01-01T00:00:00Z","status":"queued"}
+        """
+        try Data(manifestJSON.utf8).write(to: folder.appendingPathComponent("manifest.json"))
+        let topic = try await store.loadTopic(id: "saved-topic")
+        let entry = OfflineEntry(
+            id: "42", contentHTML: "one", authorNick: "a", authorID: "a", authorAvatarURL: nil,
+            date: "d", favoriteCount: 0, imageURLs: []
+        )
+        let firstPage = OfflineTopicPage(topicID: topic.id, pageNumber: 1, title: topic.title, entries: [entry])
+        try await store.savePage(firstPage)
+        let legacyState = try await store.loadReadState(topicID: topic.id)
+        XCTAssertEqual(legacyState.readEntryIDs, [])
+        XCTAssertFalse(legacyState.hidesReadEntries)
+
+        _ = try await store.setEntryRead(topicID: topic.id, entryID: "42", isRead: true)
+        let nextPage = OfflineTopicPage(topicID: topic.id, pageNumber: 2, title: topic.title, entries: [])
+        try await store.savePage(nextPage)
+        _ = try await store.setHidesReadEntries(topicID: topic.id, hides: true)
+        try await store.savePage(firstPage)
+
+        let reopened = OfflineTopicStore(rootURL: root)
+        let state = try await reopened.loadReadState(topicID: topic.id)
+        let manifest = try await reopened.loadTopic(id: topic.id)
+        XCTAssertEqual(state.readEntryIDs, ["42"])
+        XCTAssertTrue(state.hidesReadEntries)
+        XCTAssertEqual(manifest.completedPages, [1, 2])
+    }
+
+    func testFailedImageReplacementKeepsTheReadableOfflineCopyUntilANewDownloadSucceeds() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let store = OfflineTopicStore(rootURL: root)
+        let source = "https://media.invalid/image.jpg"
+        let incoming = root.appendingPathComponent("incoming-file")
+        let original = Data([1, 2, 3])
+        try original.write(to: incoming)
+        let saved = try await store.saveMedia(from: incoming, topicID: "orchard", sourceURL: source)
+
+        do {
+            _ = try await store.saveMedia(from: incoming, topicID: "orchard", sourceURL: source)
+            XCTFail("A vanished temporary download should throw")
+        } catch {
+            let recovered = await store.localMediaURL(topicID: "orchard", sourceURL: source)
+            XCTAssertEqual(recovered, saved)
+            XCTAssertEqual(try Data(contentsOf: saved), original)
+        }
+
+        let updated = Data([4, 5, 6])
+        try updated.write(to: incoming)
+        let replaced = try await store.saveMedia(from: incoming, topicID: "orchard", sourceURL: source)
+        XCTAssertEqual(replaced, saved)
+        XCTAssertEqual(try Data(contentsOf: replaced), updated)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: incoming.path))
+    }
+
     func testCorruptManifestIsQuarantined() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }

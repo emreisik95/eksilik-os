@@ -23,11 +23,13 @@ struct ChannelTopicListView: View {
                         NavigationLink(value: Route.entryList(link: topic.link, title: topic.title)) {
                             TopicRowView(topic: topic, isEven: index % 2 == 0)
                         }
-                        .listRowBackground(
-                            index % 2 == 0
-                            ? themeManager.current.cellPrimaryColor
-                            : themeManager.current.cellSecondaryColor
-                        )
+                        .contextMenu {
+                            PageShareButtons(
+                                url: TopicRequest(link: topic.link).shareURL,
+                                shareTitle: "başlığı paylaş"
+                            )
+                        }
+                        .modifier(TopicListRowStyle(isEven: index % 2 == 0))
                         .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                     }
                 }

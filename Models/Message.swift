@@ -14,3 +14,11 @@ struct Message: Identifiable {
     let date: String
     let direction: MessageDirection
 }
+
+/// The messages of a conversation loaded so far, oldest first.
+struct MessageConversation {
+    var messages: [Message]
+    /// Set while the server holds messages older than the first one here.
+    var olderThreadID: String?
+    var participantAvatarURL: String?
+}

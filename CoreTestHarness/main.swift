@@ -335,7 +335,7 @@ private struct Harness {
     }
 
     mutating func runEntryLayoutStyleChecks() {
-        expect(EntryLayoutStyle.allCases.count == 8, "settings should expose exactly eight entry layouts")
+        expect(EntryLayoutStyle.allCases.count == 11, "settings should expose exactly eleven entry layouts")
         expect(
             Set(EntryLayoutStyle.allCases.map(\.rawValue)).count == EntryLayoutStyle.allCases.count,
             "each entry layout should have a stable unique storage value"
@@ -425,8 +425,8 @@ private struct Harness {
     // swiftlint:disable:next function_body_length
     mutating func runHomeNavigationChecks() {
         expect(
-            HomeNavigationStyle.allCases.count == 5,
-            "settings should expose five genuinely different home navigation styles"
+            HomeNavigationStyle.allCases.count == 6,
+            "settings should expose six genuinely different home navigation styles"
         )
         expect(
             Set(HomeNavigationStyle.allCases.map(\.rawValue)).count == HomeNavigationStyle.allCases.count,
@@ -450,7 +450,7 @@ private struct Harness {
         )
 
         let defaultIDs = HomeTabCatalog.defaultOrder
-        expect(defaultIDs.count == 10, "the home tab catalog should include every supported content destination")
+        expect(defaultIDs.count == 11, "the home tab catalog should include every supported content destination")
         expect(
             Array(defaultIDs.prefix(2)) == ["eksiSeyler", "popular"],
             "Ekşi Şeyler should appear before Gündem in the default order"
@@ -474,7 +474,7 @@ private struct Harness {
         expect(!normalized.contains("future"), "unknown stored tabs should be removed")
         expect(Set(normalized) == Set(defaultIDs), "missing known tabs should be appended during migration")
 
-        let legacyVisible = defaultIDs.filter { $0 != "eksiSeyler" }
+        let legacyVisible = defaultIDs.filter { !["eksiSeyler", "basiboslar"].contains($0) }
         expect(
             HomeTabCatalog.migratedVisibility(legacyVisible) == legacyVisible + ["eksiSeyler"],
             "users who showed every former tab should see the newly added Ekşi Şeyler destination"
@@ -691,6 +691,14 @@ private struct Harness {
         )
     }
 
+    mutating func runSozlukImageLinkChecks() {
+        expect(
+            ImageURLNormalizer.isImageURL("https://soz.lk/i/abc123"),
+            "the site's own picture links should count as images"
+        )
+        expect(!ImageURLNormalizer.isImageURL("https://soz.lk/abc123"), "other short links should stay links")
+    }
+
     mutating func runImageURLChecks() {
         expect(
             ImageRequestPolicy.referer(
@@ -856,6 +864,31 @@ private struct Harness {
         )
     }
 
+    mutating func runReadingExperienceChecks() {
+        let swipes = EntrySwipeConfiguration.standard
+        expect(
+            swipes.actions(for: .leading, isLoggedIn: false, isOwnEntry: false).isEmpty,
+            "signed-out swipes should not offer account actions"
+        )
+        expect(
+            !swipes.allowsFullSwipe(for: .leading, isLoggedIn: false, isOwnEntry: false),
+            "an unavailable primary swipe should not promote another action"
+        )
+        expect(
+            EntrySwipeConfiguration.collapsing.allowsFullSwipe(for: .leading, isLoggedIn: false, isOwnEntry: false),
+            "folding an entry should need no account"
+        )
+        expect(
+            ReadingContext(request: TopicRequest(link: "/baslik--12?a=popular&p=3"))
+                == ReadingContext(request: TopicRequest(link: "/baslik--12?a=popular")),
+            "a reading context should ignore the open page"
+        )
+        expect(
+            ReadingContext(request: TopicRequest(link: "/entry/12")) == nil,
+            "a single entry should not count as a topic listing"
+        )
+    }
+
     mutating func runSettingsPresentationChecks() {
         let signedOut = SettingsPresentationPolicy.sections(isLoggedIn: false)
         expect(
@@ -873,14 +906,14 @@ private struct Harness {
             "signed-out settings should offer login without account-only actions"
         )
         expect(
-            signedOut.first(where: { $0.kind == .about })?.items == [.privacyPolicy, .support],
+            signedOut.first(where: { $0.kind == .about })?.items == [.feedback, .privacyPolicy, .support],
             "privacy and support should always be reachable"
         )
 
         let signedIn = SettingsPresentationPolicy.sections(isLoggedIn: true)
         expect(
             signedIn.first(where: { $0.kind == .account })?.items
-                == [.accountPreferences, .trackingAndBlocks, .logout],
+                == [.notifications, .accountPreferences, .trackingAndBlocks, .logout],
             "signed-in settings should group account actions together"
         )
         expect(
@@ -910,12 +943,14 @@ private struct Harness {
                 == [
                     "oldschool", "kağıt", "sözlük", "noir", "terminal", "neon", "aurora", "boğaz",
                     "orman", "limon", "kahve", "altın", "kil", "8-bit", "ornament",
+                    "çini", "nazar", "çay", "simit", "turşu", "kedi", "plak", "kaset",
+                    "origami", "bauhaus", "uzay", "cam",
                 ],
             "app icon choices should expose the oldschool primary icon and every alternate"
         )
         let primary = AppIconPresentationPolicy.choices.first
         expect(
-            primary?.iconName == nil && primary?.imageName == "AppIcon",
+            primary?.iconName == nil && primary?.imageName == "AppIconPreview",
             "the oldschool primary icon should stay first"
         )
         let alternates = AppIconPresentationPolicy.alternates
@@ -1095,21 +1130,15 @@ private struct Harness {
             "profile parsing should retain the server following link"
         )
 
-        let connectionsHTML = """
-        <ul id="follow-list">
-          <li data-reverse-follow="true">
-            <div class="follows-picture"><a href="/biri/altere-ses"><img src="//img.ekstat.com/profiles/altere.jpg" alt="altere ses"></a></div>
-            <a id="follows-nick" href="/biri/altere-ses">altere ses</a>
-            <a id="buddy-link" class="relation-link buddy-list-link remove-relation">takip ediliyor</a>
-          </li>
-          <li>
-            <img src="//ekstat.com/img/default-profile-picture-dark.svg" alt="ottoviii">
-            <a id="follows-nick" href="/biri/ottoviii">ottoviii</a>
-          </li>
-          <li><a id="follows-nick" href="/biri/altere-ses">altere ses</a></li>
-        </ul>
+        let connectionsJSON = """
+        [
+          {"Id": 1, "Picture": "//img.ekstat.com/profiles/altere.jpg", "Nick": {"Value": "altere ses"},
+           "IsBuddy": true, "IsFollowCurrentUser": true},
+          {"Id": 2, "Picture": "//ekstat.com/img/default-profile-picture-dark.svg", "Nick": {"Value": "ottoviii"}},
+          {"Id": 1, "Nick": {"Value": "altere ses"}}
+        ]
         """
-        let people = ProfileConnectionParser.parse(html: connectionsHTML)
+        let people = (try? ProfileConnectionParser.parse(json: Data(connectionsJSON.utf8))) ?? []
         expect(people.map(\.username) == ["altere ses", "ottoviii"], "follow lists should preserve order and remove duplicates")
         expect(
             people.first?.avatarURL == "https://img.ekstat.com/profiles/altere.jpg",
@@ -1123,12 +1152,12 @@ private struct Harness {
     mutating func runProfileConnectionRequestChecks() {
         expect(
             EksiEndpoint.profileConnections(path: "/takipci/sherlockun-besinci-sezonu").path
-                == "/takipci/sherlockun-besinci-sezonu",
-            "profile connection requests should keep the server-provided relative path"
+                == "/follower?nick=sherlockun-besinci-sezonu&pageIndex=1",
+            "profile connection requests should ask for the list behind the profile link"
         )
         expect(
-            EksiEndpoint.profileConnections(path: "/takipci/sherlockun-besinci-sezonu").omitsAjaxHeader,
-            "profile connection pages should use full document requests"
+            !EksiEndpoint.profileConnections(path: "/takipci/sherlockun-besinci-sezonu").omitsAjaxHeader,
+            "profile connection lists should be asked for as the site does, over AJAX"
         )
         expect(
             ProfileIdentityPolicy.matchesAuthenticatedUser(
@@ -1328,6 +1357,23 @@ private struct Harness {
         expect(
             MessageNotificationPolicy.badgeValue(for: .home, hasUnreadMessages: true) == nil,
             "message badges should not appear on unrelated tabs"
+        )
+    }
+
+    mutating func runUnreadLightChecks() {
+        expect(
+            MessageNotificationPolicy.badgeValue(
+                for: .events, hasUnreadMessages: false, hasUnreadEvents: true
+            ) == 1,
+            "news from followed people should produce an events-tab badge"
+        )
+        let lights = try? JSONDecoder().decode(
+            UnreadStatus.self,
+            from: Data(#"{"HasMessages":false,"HasEvents":true,"HasTrash":false}"#.utf8)
+        )
+        expect(
+            lights?.newAlerts(since: UnreadStatus()) == [.events] && lights?.newAlerts(since: lights!) == [],
+            "a light should be news once, when it comes on"
         )
     }
 
@@ -1610,9 +1656,11 @@ harness.runHomeNavigationChecks()
 harness.runSearchPresentationChecks()
 harness.runInternalLinkChecks()
 harness.runImageURLChecks()
+harness.runSozlukImageLinkChecks()
 harness.runExternalLinkChecks()
 harness.runEntryListChromeChecks()
 harness.runSettingsPresentationChecks()
+harness.runReadingExperienceChecks()
 harness.runAppIconChecks()
 await harness.runOfflinePlanningChecks()
 await harness.runOfflineSeylerStorageChecks()
@@ -1622,6 +1670,7 @@ harness.runProfileConnectionRequestChecks()
 harness.runMessageParsingChecks()
 harness.runMessageSendChecks()
 harness.runWidgetAndNotificationChecks()
+harness.runUnreadLightChecks()
 harness.runSeylerChecks()
 harness.runOfflineSeylerChecks()
 harness.runSeylerArticleChecks()

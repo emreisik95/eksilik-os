@@ -58,6 +58,28 @@ final class SeylerParserTests: XCTestCase {
         XCTAssertEqual(stories.first?.title, "Aynı Hikaye")
     }
 
+    func testBlankTitlesAndLazyImageSourcesFallBackToTheNextUsableCardValue() {
+        let html = """
+        <a class="hero-item" href="/map"><img alt=""><span>River Map</span></a>
+        <div class="content-box">
+            <div class="content-title"><a href="/garden" title="  Garden   Atlas "> </a></div>
+        </div>
+        <div class="mashup-box">
+            <div class="mashup-title"><a href="/orchard" title=""> </a></div>
+            <div class="mashup-img"><img alt="Orchard Notes"></div>
+        </div>
+        <div class="content-box">
+            <div class="content-title"><a href="/coast">Coast Survey</a></div>
+            <div class="content-img"><img data-src=" " src="/images/coast.jpg"></div>
+        </div>
+        <div class="content-box"><div class="content-title"><a href="/unnamed"> </a></div></div>
+        """
+        let stories = SeylerParser.parse(html: html)
+        XCTAssertEqual(stories.map(\.title), ["River Map", "Garden Atlas", "Coast Survey", "Orchard Notes"])
+        XCTAssertEqual(stories.first { $0.title == "Coast Survey" }?.imageURL?.absoluteString,
+                       "https://eksiseyler.com/images/coast.jpg")
+    }
+
     func testVisibleCategoriesUseCurrentSitePaths() {
         XCTAssertEqual(
             SeylerCategory.allCases.map(\.title),

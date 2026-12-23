@@ -18,5 +18,8 @@ struct EksilikApp: App {
         WindowGroup {
             RootView()
         }
+        .backgroundTask(.appRefresh(UnreadMonitor.refreshTaskID)) {
+            await UnreadMonitor.shared.runInBackground()
+        }
     }
 }

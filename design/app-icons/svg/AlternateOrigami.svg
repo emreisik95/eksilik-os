@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- origami: folded paper boat in sour greens on paper waves -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1" ><stop offset="0" stop-color="#FFB59E" stop-opacity="1"/><stop offset="1" stop-color="#FF8577" stop-opacity="1"/></linearGradient>
+    <filter id="sh" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1624" height="1624"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="760" cy="270" r="104" fill="#FFE9C9"/>
+  <path d="M-188,724 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 V1100 H-200 Z" fill="#3E63B8"/>
+  <g><g fill="#0C1F4F" opacity=".45" transform="translate(12 30)" filter="url(#sh)"><polygon points="512,196 512,640 318,560"/><polygon points="512,196 512,640 706,560"/><polygon points="104,470 512,640 330,790"/><polygon points="920,470 512,640 694,790"/><polygon points="512,640 330,790 694,790"/></g><polygon points="512,196 512,640 318,560" fill="#D6F77F" stroke="#D6F77F" stroke-width="2" stroke-linejoin="round"/><polygon points="512,196 512,640 706,560" fill="#8CCB2F" stroke="#8CCB2F" stroke-width="2" stroke-linejoin="round"/><polygon points="104,470 512,640 330,790" fill="#A9DE45" stroke="#A9DE45" stroke-width="2" stroke-linejoin="round"/><polygon points="920,470 512,640 694,790" fill="#6CA51F" stroke="#6CA51F" stroke-width="2" stroke-linejoin="round"/><polygon points="512,640 330,790 694,790" fill="#C2EE62" stroke="#C2EE62" stroke-width="2" stroke-linejoin="round"/></g>
+  <path d="M-128,778 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 V1100 H-200 Z" fill="#0C1F4F" opacity=".35" transform="translate(0 -14)" filter="url(#sh)"/><path d="M-128,778 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 V1100 H-200 Z" fill="#2A4A96"/>
+  <path d="M-198,872 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 V1100 H-200 Z" fill="#0C1F4F" opacity=".35" transform="translate(0 -14)" filter="url(#sh)"/><path d="M-198,872 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 q64,-46 128,0 t128,0 V1100 H-200 Z" fill="#1B3272"/>
+</svg>

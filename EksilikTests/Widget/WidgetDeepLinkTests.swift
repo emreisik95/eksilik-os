@@ -3,6 +3,37 @@ import XCTest
 
 @MainActor
 final class WidgetDeepLinkTests: XCTestCase {
+    func testInstalledAppEmbedsAnExecutableWidgetKitExtension() throws {
+        let widget = try installedWidget()
+        let manifest = try XCTUnwrap(widget.infoDictionary?["NSExtension"] as? [String: Any])
+        XCTAssertEqual(manifest["NSExtensionPointIdentifier"] as? String, "com.apple.widgetkit-extension")
+        let executable = try XCTUnwrap(widget.executableURL)
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: executable.path))
+    }
+
+    func testInstalledExtensionContainsTheSourceAndThemePickersAndOptionalUsername() throws {
+        let widget = try installedWidget()
+        let url = try XCTUnwrap(widget.url(forResource: "extract", withExtension: "actionsdata",
+                                           subdirectory: "Metadata.appintents"))
+        let catalog = try JSONDecoder().decode(WidgetIntentCatalog.self, from: Data(contentsOf: url))
+        let intent = try XCTUnwrap(catalog.actions["EksilikWidgetIntent"])
+        XCTAssertEqual(intent.parameters.map(\.name), ["source", "theme", "username"])
+        XCTAssertEqual(intent.parameters.map(\.isOptional), [false, false, true])
+        let pickers = Dictionary(uniqueKeysWithValues: catalog.enums.map { picker in
+            (picker.identifier, Set(picker.cases.map(\.identifier)))
+        })
+        XCTAssertEqual(pickers["WidgetSource"], ["gundem", "bugun", "following", "debe", "caylaklar", "user"])
+        XCTAssertEqual(pickers["WidgetTheme"], ["dark", "light", "classic", "twitter", "oled"])
+    }
+
+    private func installedWidget() throws -> Bundle {
+        let directory = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+        let bundles = try FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil
+        ).compactMap(Bundle.init(url:))
+        return try XCTUnwrap(bundles.first { $0.bundleIdentifier == "emre.isik.Eksilik.widget" })
+    }
+
     func testQuickAccessSourcesOpenNativeFeeds() throws {
         let expectations: [(String, Route)] = [
             ("gundem", .topicFeed(source: "gundem")),
@@ -38,4 +69,21 @@ final class WidgetDeepLinkTests: XCTestCase {
         XCTAssertEqual(router.selectedMainTab, .home)
         XCTAssertEqual(router.consumeRoute(), .topicFeed(source: "gundem"))
     }
+}
+
+private struct WidgetIntentCatalog: Decodable {
+    struct Intent: Decodable { let parameters: [Parameter] }
+    struct Parameter: Decodable {
+        let name: String
+        let isOptional: Bool
+    }
+
+    struct Picker: Decodable {
+        let identifier: String
+        let cases: [Option]
+    }
+    struct Option: Decodable { let identifier: String }
+
+    let actions: [String: Intent]
+    let enums: [Picker]
 }

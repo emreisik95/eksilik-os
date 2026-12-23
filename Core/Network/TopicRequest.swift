@@ -34,6 +34,17 @@ struct TopicRequest: Codable, Hashable, Sendable {
         return "\(path)?\(query)"
     }
 
+    /// The page's own address. Filters, page numbers and tracking values that
+    /// happened to be in the opened link stay out of what gets shared.
+    var shareURL: URL? {
+        guard !path.isEmpty else { return nil }
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "eksisozluk.com"
+        components.path = "/" + path
+        return components.url
+    }
+
     var entryFilter: EntryFilter {
         EntryFilter.inferred(from: queryItems)
     }

@@ -109,7 +109,6 @@ struct HomeNavigationStylePickerView: View {
                     )
             }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("\(style.name), \(style.summary)")
         .accessibilityValue(isSelected ? "seçili" : "")
     }
@@ -139,6 +138,8 @@ private struct HomeNavigationPreview: View {
 
                 if style == .topRail {
                     previewTopRail
+                } else if style == .segmentedTop {
+                    previewSegmentedTop
                 }
 
                 previewContent
@@ -229,6 +230,28 @@ private struct HomeNavigationPreview: View {
                     )
             }
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+    }
+
+    private var previewSegmentedTop: some View {
+        HStack(spacing: 0) {
+            ForEach(tabs) { tab in
+                Text(tab.name)
+                    .font(.system(size: 9, weight: tab.id == "popular" ? .bold : .regular))
+                    .foregroundColor(themeManager.current.labelColor)
+                    .frame(maxWidth: .infinity, minHeight: 24)
+                    .background(
+                        tab.id == "popular" ? themeManager.current.backgroundColor : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 7)
+                    )
+            }
+        }
+        .padding(3)
+        .background(
+            themeManager.current.labelColor.opacity(0.08),
+            in: RoundedRectangle(cornerRadius: 9)
+        )
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
     }

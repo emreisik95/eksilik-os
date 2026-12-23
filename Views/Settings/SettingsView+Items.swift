@@ -7,6 +7,22 @@ extension SettingsView {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     func settingsItem(_ item: SettingsItem) -> some View {
         switch item {
+        case .experience:
+            navigationRow(
+                destination: ExperiencePresetPickerView(),
+                icon: "wand.and.stars",
+                title: "alışık olduğun deneyim",
+                subtitle: "resmi ekşi, Şükela Reader veya EkşiDeck düzeni"
+            )
+            .accessibilityIdentifier("settings.experience")
+        case .reading:
+            navigationRow(
+                destination: ReadingExperienceView(),
+                icon: "hand.draw",
+                title: "okuma ve hareketler",
+                subtitle: "kaydırma, kesintisiz akış, kaldığın yer"
+            )
+            .accessibilityIdentifier("settings.reading")
         case .theme:
             navigationRow(
                 destination: ThemePickerView(),
@@ -25,16 +41,19 @@ extension SettingsView {
             fontSizeRow
         case .filterStyle:
             filterStyleRow
+        case .notifications:
+            UnreadAlertsRow()
         case .appIcon:
             NavigationLink {
                 AppIconPickerView(selectedIconName: $currentIconName)
+                    .buttonStyle(.plain)
             } label: {
                 SettingsNavigationRow(icon: "app.dashed", title: "uygulama ikonu", detail: currentIconTitle)
             }
             .buttonStyle(.plain)
         case .homeNavigation:
             navigationRow(
-                destination: HomeNavigationStylePickerView(),
+                destination: HomeNavigationStylePickerView().buttonStyle(.plain),
                 icon: "rectangle.bottomthird.inset.filled",
                 title: "navigasyon görünümü",
                 detail: preferences.homeNavigationStyle.name
@@ -60,6 +79,7 @@ extension SettingsView {
                 title: "engellenen başlıklar",
                 subtitle: "içerik filtrelerini düzenle"
             )
+            .accessibilityIdentifier("settings.blockedTopics")
         case .login:
             NavigationLink {
                 LoginView()
@@ -81,14 +101,17 @@ extension SettingsView {
                 subtitle: "web hesabındaki seçenekler"
             )
         case .trackingAndBlocks:
-            webSettingsRow(
-                path: "/takip-engellenmis",
-                navigationTitle: "takip / engellenmişler",
-                icon: "person.2.slash",
-                title: "takip ve engellenmişler"
-            )
+            RelationListsSettingsRow()
         case .logout:
             logoutRow
+        case .feedback:
+            navigationRow(
+                destination: FeedbackView(draft: $feedbackDraft),
+                icon: "envelope",
+                title: "geri bildirim",
+                subtitle: "geliştiriciye e-posta yaz"
+            )
+            .accessibilityIdentifier("settings.feedback")
         case .privacyPolicy:
             externalRow(
                 destination: SettingsProjectLink.privacyPolicy,

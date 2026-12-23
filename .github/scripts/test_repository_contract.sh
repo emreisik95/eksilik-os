@@ -12,4 +12,6 @@ grep -Fq 'PASS: repository excellence contract' "$output"
 grep -Fq 'swift run EksilikCoreHarness' "$repo_root/.github/workflows/build.yml" \
     || { echo "Expected CI to run the core verification harness" >&2; exit 1; }
 
+ruby "$repo_root/.github/scripts/test_workflow_policy.rb"
+
 echo "PASS: repository contract test"

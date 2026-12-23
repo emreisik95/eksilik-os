@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeTabView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject private var session: SessionManager
     @EnvironmentObject var preferences: UserPreferences
@@ -33,11 +34,11 @@ struct HomeTabView: View {
     }()
 
     var body: some View {
-        NavigationStack(path: $nav.path) {
+        RouteNavigationSplitView(coordinator: nav) {
             ZStack(alignment: .leading) {
                 mainSurface
 
-                if preferences.homeNavigationStyle == .sidebar, isSidebarOpen {
+                if horizontalSizeClass != .regular, preferences.homeNavigationStyle == .sidebar, isSidebarOpen {
                     sidebarOverlay
                         .transition(.opacity)
                         .zIndex(2)
@@ -48,7 +49,7 @@ struct HomeTabView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    if preferences.homeNavigationStyle == .sidebar {
+                    if horizontalSizeClass != .regular, preferences.homeNavigationStyle == .sidebar {
                         Button {
                             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                                 isSidebarOpen.toggle()
@@ -61,11 +62,9 @@ struct HomeTabView: View {
                     }
                 }
             }
-            .navigationDestination(for: Route.self) { route in
-                destinationView(for: route)
-            }
+        } detail: {
+            EmptyStateView(message: "okumak için bir başlık seç")
         }
-        .environmentObject(nav)
         .onAppear {
             ensureValidSelection()
             consumePendingDeepLink()
@@ -95,8 +94,7 @@ struct HomeTabView: View {
     private func consumePendingDeepLink() {
         guard deepLinkRouter.selectedMainTab == .home,
               let route = deepLinkRouter.consumeRoute() else { return }
-        nav.popToRoot()
-        nav.push(route)
+        nav.show(route)
     }
 
     private func resetToGundem() {
@@ -109,9 +107,15 @@ struct HomeTabView: View {
     }
 
     private var mainSurface: some View {
-        VStack(spacing: 0) {
-            if preferences.homeNavigationStyle == .topRail {
+        let usesColumns = horizontalSizeClass == .regular
+
+        return VStack(spacing: 0) {
+            if usesColumns {
+                columnSectionPicker
+            } else if preferences.homeNavigationStyle == .topRail {
                 topRail
+            } else if preferences.homeNavigationStyle == .segmentedTop {
+                segmentedTop
             }
 
             if selectedTab == .todayInHistory {
@@ -122,21 +126,21 @@ struct HomeTabView: View {
                 .contentShape(Rectangle())
                 .simultaneousGesture(tabSwipeGesture)
 
-            if preferences.homeNavigationStyle == .classicBottom {
+            if !usesColumns, preferences.homeNavigationStyle == .classicBottom {
                 classicBottomBar
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             switch preferences.homeNavigationStyle {
-            case .floatingDock:
+            case .floatingDock where !usesColumns:
                 floatingDock
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-            case .menuLauncher:
+            case .menuLauncher where !usesColumns:
                 menuLauncher
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-            case .classicBottom, .topRail, .sidebar:
+            default:
                 EmptyView()
             }
         }
@@ -145,7 +149,7 @@ struct HomeTabView: View {
     @ViewBuilder
     private var tabContent: some View {
         if selectedTab == .debe {
-            DebeView().id(selectedTab)
+            DebeView(opensEntries: horizontalSizeClass == .regular).id(selectedTab)
         } else if selectedTab == .eksiSeyler {
             SeylerFeedView().id(selectedTab)
         } else if selectedTab == .following {
@@ -202,7 +206,7 @@ struct HomeTabView: View {
             return "calendar.circle.fill"
         }
         switch tab.systemImage {
-        case "flame", "sun.max", "crown", "clock", "bell", "bookmark", "leaf", "trash":
+        case "flame", "sun.max", "crown", "clock", "bell", "bookmark", "leaf", "trash", "questionmark.folder":
             return "\(tab.systemImage).fill"
         default:
             return tab.systemImage
@@ -255,4 +259,55 @@ struct HomeTabItem: Identifiable {
     let listType: TopicListViewModel.ListType
 
     var id: String { definition.id }
+}
+
+extension HomeTabView {
+    /// Text-only tabs on one shared track, as in the official app.
+    var segmentedTop: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(tabs) { item in
+                        let isSelected = selectedTab == item.listType
+                        Button {
+                            select(item)
+                        } label: {
+                            Text(item.definition.name)
+                                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                                .foregroundColor(themeManager.current.labelColor.opacity(isSelected ? 1 : 0.65))
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 36)
+                                .background {
+                                    if isSelected {
+                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                            .fill(themeManager.current.backgroundColor)
+                                            .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
+                                    }
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .id(item.id)
+                    }
+                }
+                .padding(.horizontal, 4)
+                .background {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(themeManager.current.labelColor.opacity(0.08))
+                        .padding(.vertical, 1)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+            }
+            .background(themeManager.current.backgroundColor)
+            .onAppear { proxy.scrollTo(selectedTab.rawValue, anchor: .center) }
+            .onChange(of: selectedTab) { _ in
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    proxy.scrollTo(selectedTab.rawValue, anchor: .center)
+                }
+            }
+        }
+    }
 }

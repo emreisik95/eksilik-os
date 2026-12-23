@@ -1,8 +1,16 @@
 import SwiftUI
 
 struct OfflineLibraryView: View {
-    @StateObject private var viewModel = OfflineLibraryViewModel()
+    @StateObject private var viewModel: OfflineLibraryViewModel
     @EnvironmentObject private var themeManager: ThemeManager
+
+    init() {
+        _viewModel = StateObject(wrappedValue: OfflineLibraryViewModel())
+    }
+
+    init(viewModel: OfflineLibraryViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
 
     var body: some View {
         Group {

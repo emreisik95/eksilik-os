@@ -35,21 +35,8 @@ struct AuthParser {
             ?? profileLink?.text?.trimmingCharacters(in: .whitespacesAndNewlines)
             ?? doc.at_css("li.not-mobile a[title]")?["title"]
 
-        // Check unread messages
-        var hasUnreadMessages = false
-        for el in doc.css("li[class^=messages mobile-only] a svg") {
-            if let className = el.className, className.contains("green") {
-                hasUnreadMessages = true
-            }
-        }
-
-        // Check unread events
-        var hasUnreadEvents = false
-        for el in doc.css("li[class^=tracked mobile-only] a svg") {
-            if let className = el.className, className.contains("green") {
-                hasUnreadEvents = true
-            }
-        }
+        let hasUnreadMessages = doc.at_css("li.messages.mobile-only a svg.green") != nil
+        let hasUnreadEvents = doc.at_css("li.tracked.mobile-only a svg.green") != nil
 
         // CSRF token
         let csrfToken = parseCSRFToken(html: html)
@@ -144,6 +131,22 @@ struct AuthParser {
         }
 
         return (token: token, title: title, id: id, returnURL: returnURL)
+    }
+
+    static func parseEntryEditForm(html: String) -> EntryEditForm? {
+        guard let form = HTMLParser.parse(html)?.at_css("form.editform"),
+              let token = form.at_css("input[name=__RequestVerificationToken]")?["value"],
+              let id = form.at_css("input[name=Id]")?["value"],
+              let content = form.at_css("textarea[name=Content]")?.text else { return nil }
+        func field(_ name: String) -> String { form.at_css("input[name=\(name)]")?["value"] ?? "" }
+        return EntryEditForm(
+            token: token,
+            title: field("Title"),
+            id: id,
+            returnURL: field("ReturnUrl"),
+            startedAt: field("InputStartTime"),
+            content: content.replacingOccurrences(of: "\r\n", with: "\n")
+        )
     }
 }
 

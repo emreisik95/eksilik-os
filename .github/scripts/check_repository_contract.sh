@@ -41,27 +41,7 @@ for path in "${required_files[@]}"; do
     [[ -s "$path" ]] || fail "$path is missing or empty"
 done
 
-if grep -Rqs 'pull_request_target' .github/workflows; then
-    fail "pull_request_target is forbidden"
-fi
-
-while IFS= read -r workflow; do
-    grep -q '^permissions:' "$workflow" || fail "$workflow must declare top-level permissions"
-done < <(find .github/workflows -type f -name '*.yml' -print | sort)
-
-while IFS= read -r reference; do
-    case "$reference" in
-        ./*) ;;
-        docker://*@sha256:????????????????????????????????????????????????????????????????) ;;
-        *@????????????????????????????????????????) ;;
-        *) fail "action reference is not pinned to an immutable digest: $reference" ;;
-    esac
-done < <(grep -RhoE 'uses:[[:space:]]*[^[:space:]]+' .github/workflows | awk '{print $2}')
-
-checkout_count="$(grep -RhcE 'uses:[[:space:]]*actions/checkout@' .github/workflows | awk '{ total += $1 } END { print total + 0 }')"
-credential_count="$(grep -RhcE 'persist-credentials:[[:space:]]*false' .github/workflows | awk '{ total += $1 } END { print total + 0 }')"
-[[ "$credential_count" -ge "$checkout_count" ]] \
-    || fail "every checkout must set persist-credentials: false"
+ruby .github/scripts/check_workflow_policy.rb
 
 build_workflow=".github/workflows/build.yml"
 grep -Fq -- '-enableCodeCoverage YES' "$build_workflow" || fail "CI must enable Xcode coverage"
@@ -85,7 +65,6 @@ fi
 codeql_workflow=".github/workflows/codeql.yml"
 grep -Fq 'build-mode: manual' "$codeql_workflow" || fail "CodeQL must use a manual Swift build"
 grep -Fq 'xcodegen generate' "$codeql_workflow" || fail "CodeQL must generate the Xcode project"
-grep -Fq 'security-events: write' "$codeql_workflow" || fail "CodeQL needs narrowly scoped security-events access"
 
 release_workflow=".github/workflows/app-store-release.yml"
 grep -Fq "github.ref == 'refs/heads/main'" "$release_workflow" || fail "releases must be main-only"
@@ -98,23 +77,10 @@ grep -Fq 'Red test evidence' .github/pull_request_template.md || fail "PR templa
 grep -Fq 'Green test evidence' .github/pull_request_template.md || fail "PR template must request green evidence"
 grep -Fq 'minimumLineCoverage' .github/coverage-baseline.json || fail "coverage baseline is invalid"
 
-xcode_cloud_bootstrap=".github/scripts/bootstrap_xcode_cloud.sh"
-grep -Fq 'ef6d0a23bfb7393387f98e321ffd78a487231172e2e78c48d3c26275c263fd0c' "$xcode_cloud_bootstrap" \
-    || fail "Xcode Cloud must verify the pinned XcodeGen archive"
-grep -Fq 'xcodegen-2.46.0-macosx/bin' "$xcode_cloud_bootstrap" \
-    || fail "Xcode Cloud must use the reviewed XcodeGen binary"
-grep -Fq "\"\$xcodegen_binary\" generate" "$xcode_cloud_bootstrap" \
-    || fail "Xcode Cloud must generate the project before the build"
-grep -Fq -- "--spec \"\$repo_root/project.yml\"" "$xcode_cloud_bootstrap" \
-    || fail "Xcode Cloud must generate from the reviewed project spec"
 project_package_lock='EksilikApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved'
-grep -Fq 'project Package.resolved is missing' "$xcode_cloud_bootstrap" \
-    || fail "Xcode Cloud must verify the reviewed Swift package resolution"
 git ls-files --error-unmatch "$project_package_lock" >/dev/null 2>&1 \
     || fail "the Xcode project package resolution must be versioned"
-grep -Fq '"identity" : "keychainaccess"' "$project_package_lock" \
-    || fail "the resolved package graph must include KeychainAccess"
-grep -Fq 'bootstrap_xcode_cloud.sh' ci_scripts/ci_post_clone.sh \
-    || fail "Xcode Cloud post-clone must invoke the verified bootstrap"
+jq -e '[.pins[] | select(.identity == "keychainaccess" and (.state.revision | test("^[0-9a-f]{40}$")))] | length == 1' \
+    "$project_package_lock" >/dev/null || fail "project resolution must pin KeychainAccess"
 
 echo "PASS: repository excellence contract"

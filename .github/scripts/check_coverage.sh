@@ -1,49 +1,44 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 2 ]]; then
-    echo "Usage: $0 <xccov-report.json> <coverage-baseline.json>" >&2
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+    echo "Usage: $0 <xccov-report.json> <coverage-baseline.json> [source-coverage.json]" >&2
     exit 64
 fi
-
-report_path="$1"
-baseline_path="$2"
-
-[[ -s "$report_path" ]] || { echo "Coverage report is missing or empty: $report_path" >&2; exit 1; }
-[[ -s "$baseline_path" ]] || { echo "Coverage baseline is missing or empty: $baseline_path" >&2; exit 1; }
-command -v jq >/dev/null || { echo "jq is required to evaluate coverage" >&2; exit 1; }
-
-target="$(jq -er '.target | strings | select(length > 0)' "$baseline_path")"
-minimum="$(jq -er '.minimumLineCoverage | numbers' "$baseline_path")"
-
-if ! coverage_fraction="$(jq -er --arg target "$target" '.targets[] | select(.name == $target) | .lineCoverage' "$report_path" | head -n 1)"; then
-    echo "Coverage target not found: $target" >&2
-    echo "Available targets:" >&2
-    jq -r '.targets[]?.name // empty' "$report_path" >&2
-    exit 1
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+report="$1"
+if [[ $# == 3 ]]; then
+    combined="$(mktemp)"
+    trap 'rm -f "$combined"' EXIT
+    jq -e --slurpfile source "$3" '
+        .targets += [{
+            name: "First-party Swift source lines",
+            coveredLines: $source[0].covered,
+            executableLines: $source[0].executable
+        }]' "$report" > "$combined"
+    report="$combined"
 fi
-
-coverage="$(awk -v value="$coverage_fraction" 'BEGIN { printf "%.4f", value * 100 }')"
-minimum_formatted="$(awk -v value="$minimum" 'BEGIN { printf "%.4f", value }')"
-
-if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    printf 'line_coverage=%s\n' "$coverage" >> "$GITHUB_OUTPUT"
-fi
-
-if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-    {
-        echo "### Code coverage"
-        echo
-        echo "- Target: \`$target\`"
-        echo "- Line coverage: **$coverage%**"
-        echo "- Required baseline: **$minimum_formatted%**"
-    } >> "$GITHUB_STEP_SUMMARY"
-fi
-
-if ! awk -v actual="$coverage" -v required="$minimum_formatted" 'BEGIN { exit(actual + 0.0000001 >= required ? 0 : 1) }'; then
-    echo "Coverage gate failed: $coverage% < $minimum_formatted%" >&2
-    exit 1
-fi
-
-echo "Coverage gate passed: $coverage% >= $minimum_formatted%"
-
+targets="$(jq -er -L "$script_dir" 'include "coverage_targets"; coverage_targets[] | [.target,.minimumLineCoverage] | @tsv' "$2")"
+while IFS=$'\t' read -r target minimum; do
+    if ! fraction="$(jq -er --arg target "$target" '
+        [.targets[] | select(.name == $target)] | select(length == 1) | first |
+        select(.executableLines > 0 and (.coveredLines | type == "number") and
+               (.coveredLines >= 0 and .coveredLines <= .executableLines)) |
+        .coveredLines / .executableLines' "$report")"; then
+        echo "Coverage target not found: $target (or missing valid executable line counts)" >&2
+        exit 1
+    fi
+    coverage="$(awk -v fraction="$fraction" 'BEGIN { printf "%.4f", fraction * 100 }')"
+    required="$(awk -v minimum="$minimum" 'BEGIN { printf "%.4f", minimum }')"
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        printf '%s — %s%% line coverage, minimum %s%%\n\n' "$target" "$coverage" "$required" >> "$GITHUB_STEP_SUMMARY"
+    fi
+    if [[ "$target" == "EksilikApp.app" && -n "${GITHUB_OUTPUT:-}" ]]; then
+        printf 'line_coverage=%s\n' "$coverage" >> "$GITHUB_OUTPUT"
+    fi
+    if ! jq -en --argjson f "$fraction" --argjson m "$minimum" '$f >= $m / 100' >/dev/null; then
+        echo "Coverage gate failed: $coverage% < $required% ($target)" >&2
+        exit 1
+    fi
+    echo "Coverage gate passed: $coverage% >= $required% ($target)"
+done <<< "$targets"

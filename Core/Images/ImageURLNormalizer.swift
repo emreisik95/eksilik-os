@@ -23,9 +23,17 @@ enum ImageURLNormalizer {
         return components.url
     }
 
+    /// A profile picture's address, or nil for the site's stand-in drawing.
+    static func avatar(_ rawValue: String?) -> String? {
+        guard let rawValue else { return nil }
+        let lowercased = rawValue.lowercased()
+        guard !lowercased.contains("default-profile-picture"), !lowercased.hasSuffix(".svg") else { return nil }
+        return normalize(rawValue)?.absoluteString
+    }
+
     static func isImageURL(_ rawValue: String) -> Bool {
         guard let url = normalize(rawValue) else { return false }
-        return imageExtensions.contains(url.pathExtension.lowercased())
+        return imageExtensions.contains(url.pathExtension.lowercased()) || SozlukImageLink.code(in: url) != nil
     }
 
     static func normalizeStrings(_ rawValues: [String]) -> [String] {
@@ -90,5 +98,14 @@ struct ImageGalleryPresentation: Identifiable, Equatable {
         imageURLs = resolved
         self.initialIndex = min(max(initialIndex, 0), resolved.count - 1)
         allowsLocalFiles = true
+    }
+
+    /// Where a tapped image link sits among the images of its entry, so the
+    /// others stay a swipe away. A link outside them is shown on its own.
+    static func position(of link: String, in imageURLs: [String]) -> (imageURLs: [String], index: Int) {
+        let images = ImageURLNormalizer.normalizeStrings(imageURLs)
+        guard let address = ImageURLNormalizer.normalize(link)?.absoluteString,
+              let index = images.firstIndex(of: address) else { return ([link], 0) }
+        return (images, index)
     }
 }

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- çay: tulip shaped tea glass on a red striped saucer -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1" ><stop offset="0" stop-color="#2BB3A3" stop-opacity="1"/><stop offset="1" stop-color="#0F7F78" stop-opacity="1"/></linearGradient>
+    <linearGradient id="tea" x1="0" y1="0" x2="0" y2="1" ><stop offset="0" stop-color="#E8641B" stop-opacity="1"/><stop offset="0.45" stop-color="#B5260F" stop-opacity="1"/><stop offset="1" stop-color="#6E0E08" stop-opacity="1"/></linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0" ><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/><stop offset="0.2" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="0.8" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.35"/></linearGradient>
+    <clipPath id="g"><path d="M352,190 C352,300 420,370 420,470 C420,560 338,600 338,700 C338,770 392,800 512,800 C632,800 686,770 686,700 C686,600 604,560 604,470 C604,370 672,300 672,190 Z"/></clipPath>
+    <filter id="sh" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1624" height="1624"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <ellipse cx="512" cy="872" rx="410" ry="100" fill="#04403D" opacity=".55" filter="url(#sh)"/>
+  <ellipse cx="512" cy="832" rx="420" ry="118" fill="#C9BFB0"/><ellipse cx="512" cy="812" rx="420" ry="118" fill="#FFF9EF"/>
+  <path d="M512,812 L932,812 A420,118 0 0 1 918,843 Z" fill="#D8322C"/><path d="M512,812 L876,871 A420,118 0 0 1 809,895 Z" fill="#D8322C"/><path d="M512,812 L722,914 A420,118 0 0 1 621,926 Z" fill="#D8322C"/><path d="M512,812 L512,930 A420,118 0 0 1 403,926 Z" fill="#D8322C"/><path d="M512,812 L302,914 A420,118 0 0 1 215,895 Z" fill="#D8322C"/><path d="M512,812 L148,871 A420,118 0 0 1 106,843 Z" fill="#D8322C"/><path d="M512,812 L92,812 A420,118 0 0 1 106,781 Z" fill="#D8322C"/><path d="M512,812 L148,753 A420,118 0 0 1 215,729 Z" fill="#D8322C"/><path d="M512,812 L302,710 A420,118 0 0 1 403,698 Z" fill="#D8322C"/><path d="M512,812 L512,694 A420,118 0 0 1 621,698 Z" fill="#D8322C"/><path d="M512,812 L722,710 A420,118 0 0 1 809,729 Z" fill="#D8322C"/><path d="M512,812 L876,753 A420,118 0 0 1 918,781 Z" fill="#D8322C"/>
+  <ellipse cx="512" cy="806" rx="262" ry="68" fill="#FFF9EF"/><ellipse cx="512" cy="804" rx="190" ry="44" fill="#6E0E08" opacity=".28"/>
+  <path d="M352,190 C352,300 420,370 420,470 C420,560 338,600 338,700 C338,770 392,800 512,800 C632,800 686,770 686,700 C686,600 604,560 604,470 C604,370 672,300 672,190 Z" fill="#FFFFFF" opacity=".3"/><g clip-path="url(#g)"><path d="M330,268 H700 V820 H330 Z" fill="url(#tea)"/><ellipse cx="512" cy="268" rx="170" ry="24" fill="#F58A3C"/><rect x="330" y="180" width="370" height="640" fill="url(#side)"/></g>
+  <path d="M352,190 C352,300 420,370 420,470 C420,560 338,600 338,700 C338,770 392,800 512,800 C632,800 686,770 686,700 C686,600 604,560 604,470 C604,370 672,300 672,190 Z" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linejoin="round" opacity=".95"/><ellipse cx="512" cy="190" rx="160" ry="24" fill="#FFFFFF" fill-opacity=".25" stroke="#FFFFFF" stroke-width="12"/>
+  <path d="M406,320 C420,390 458,420 456,486 C452,560 384,610 382,690" fill="none" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round" opacity=".75"/>
+</svg>

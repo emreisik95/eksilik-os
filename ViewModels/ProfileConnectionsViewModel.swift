@@ -8,9 +8,12 @@ final class ProfileConnectionsViewModel: ObservableObject {
 
     let path: String
     let title: String
-    private let userService = UserService()
+    private let userService: UserService
+    private var lastPage = 0
+    private(set) var hasMore = false
 
-    init(path: String, title: String) {
+    init(path: String, title: String, userService: UserService = UserService()) {
+        self.userService = userService
         self.path = path
         self.title = title
     }
@@ -23,6 +26,28 @@ final class ProfileConnectionsViewModel: ObservableObject {
 
         do {
             people = try await userService.fetchProfileConnections(path: path)
+            lastPage = 1
+            hasMore = !people.isEmpty
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func loadMore() async {
+        guard hasMore, !isLoading else { return }
+        isLoading = true
+        error = nil
+        defer { isLoading = false }
+
+        do {
+            let page = try await userService.fetchProfileConnections(path: path, page: lastPage + 1)
+            let known = Set(people.map(\.id))
+            let added = page.filter { !known.contains($0.id) }
+            lastPage += 1
+            // Only an empty or repeated page marks the end, so a changed page
+            // size cannot cut the list short.
+            hasMore = !added.isEmpty
+            people += added
         } catch {
             self.error = error.localizedDescription
         }

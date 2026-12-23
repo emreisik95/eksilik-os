@@ -1,7 +1,20 @@
+import SwiftUI
 import XCTest
 @testable import EksilikApp
 
 final class EntryLayoutRenderingPolicyTests: XCTestCase {
+    func testSidebarCanGrowToHalfOfTheCurrentWindow() {
+        let fullWidth = SidebarColumnWidths(availableWidth: 1_376)
+        XCTAssertEqual(fullWidth.minimum, 250)
+        XCTAssertEqual(fullWidth.ideal, 315)
+        XCTAssertEqual(fullWidth.maximum, 688)
+
+        let narrowed = SidebarColumnWidths(availableWidth: 480)
+        XCTAssertEqual(narrowed.minimum, 240)
+        XCTAssertEqual(narrowed.ideal, 240)
+        XCTAssertEqual(narrowed.maximum, 240)
+    }
+
     func testStyleOverrideWinsSoPreviewUsesTheRequestedProductionLayout() {
         XCTAssertEqual(
             EntryRowRenderingPolicy.style(preferred: .classic, override: .reddit),
@@ -46,5 +59,18 @@ final class EntryLayoutRenderingPolicyTests: XCTestCase {
         XCTAssertLessThanOrEqual(huge.scale, 1.45)
         XCTAssertEqual(tiny.minimumActionTarget, 44, accuracy: 0.001)
         XCTAssertGreaterThanOrEqual(huge.minimumActionTarget, 44)
+    }
+
+    @MainActor
+    func testEntryTextWithAnUnspecifiedWidthFitsItsContent() {
+        let text = EntryTextView(attributedText: NSAttributedString(string: "ekşi"))
+            .environmentObject(ThemeManager())
+            .fixedSize()
+        let host = UIHostingController(rootView: text)
+
+        let size = host.sizeThatFits(in: CGSize(width: 200, height: 200))
+
+        XCTAssertGreaterThan(size.width, 0)
+        XCTAssertLessThan(size.width, 100)
     }
 }

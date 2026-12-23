@@ -3,6 +3,8 @@ import UIKit
 import SafariServices
 
 struct EntryTextView: UIViewRepresentable {
+    typealias URLOpener = (URL, [UIApplication.OpenExternalURLOptionsKey: Any], @escaping (Bool) -> Void) -> Void
+
     let attributedText: NSAttributedString?
     var onInternalLink: ((String) -> Void)?
     var onImageLink: ((String) -> Void)?
@@ -31,32 +33,42 @@ struct EntryTextView: UIViewRepresentable {
     func updateUIView(_ textView: UITextView, context: Context) {
         context.coordinator.onInternalLink = onInternalLink
         context.coordinator.onImageLink = onImageLink
-        // Only update if content changed (avoid re-parsing)
-        if let attr = attributedText, textView.attributedText != attr {
-            textView.attributedText = attr
+        let content = attributedText ?? NSAttributedString(string: "")
+        if textView.attributedText != content {
+            textView.attributedText = content
             textView.invalidateIntrinsicContentSize()
         }
         textView.tintColor = UIColor(themeManager.current.linkColor)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
-        let width = proposal.width ?? UIScreen.main.bounds.width
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
         let size = uiView.sizeThatFits(CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
         return CGSize(width: width, height: size.height)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    @MainActor
     class Coordinator: NSObject, UITextViewDelegate {
+        var openURL: URLOpener = { url, options, completion in
+            UIApplication.shared.open(url, options: options, completionHandler: completion)
+        }
+
         var onInternalLink: ((String) -> Void)?
         var onImageLink: ((String) -> Void)?
 
         func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool {
+            guard interaction == .invokeDefaultAction else { return true }
             let link = URL.absoluteString
 
             if ImageURLNormalizer.isImageURL(link),
                let normalized = ImageURLNormalizer.normalize(link)?.absoluteString {
-                onImageLink?(normalized)
+                if let onImageLink {
+                    onImageLink(normalized)
+                } else {
+                    presentInAppBrowser(URL, from: textView)
+                }
                 return false
             }
 
@@ -68,26 +80,26 @@ struct EntryTextView: UIViewRepresentable {
             }
 
             // eksisozluk.com links — treat as internal
-            if let host = URL.host?.lowercased(),
+            let isWebURL = ["http", "https"].contains(URL.scheme?.lowercased())
+            if isWebURL, let host = URL.host?.lowercased(),
                host == "eksisozluk.com" || host == "www.eksisozluk.com" {
-                onInternalLink?(link)
+                if let onInternalLink {
+                    onInternalLink(link)
+                } else {
+                    presentInAppBrowser(URL, from: textView)
+                }
                 return false
             }
 
             // Social/media links — prefer the installed app via universal links.
-            if link.hasPrefix("http://") || link.hasPrefix("https://") {
+            if isWebURL {
                 if ExternalLinkPolicy.prefersNativeApp(URL) {
-                    UIApplication.shared.open(
-                        URL,
-                        options: [.universalLinksOnly: true]
-                    ) { [weak self] opened in
-                        guard !opened else { return }
-                        DispatchQueue.main.async {
-                            self?.presentInAppBrowser(URL)
-                        }
+                    openURL(URL, [.universalLinksOnly: true]) { [weak self, weak textView] opened in
+                        guard !opened, let textView else { return }
+                        self?.presentInAppBrowser(URL, from: textView)
                     }
                 } else {
-                    presentInAppBrowser(URL)
+                    presentInAppBrowser(URL, from: textView)
                 }
                 return false
             }
@@ -95,15 +107,9 @@ struct EntryTextView: UIViewRepresentable {
             return true
         }
 
-        private func presentInAppBrowser(_ url: URL) {
-            let safari = SFSafariViewController(url: url)
-            guard let windowScene = UIApplication.shared.connectedScenes
-                .compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive }),
-                  let root = windowScene.windows.first(where: \.isKeyWindow)?.rootViewController else {
-                return
-            }
-            root.present(safari, animated: true)
+        private func presentInAppBrowser(_ url: URL, from textView: UITextView) {
+            guard let root = textView.window?.rootViewController else { return }
+            root.present(SFSafariViewController(url: url), animated: true)
         }
     }
 }

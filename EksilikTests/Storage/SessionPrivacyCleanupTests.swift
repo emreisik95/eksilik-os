@@ -9,9 +9,10 @@ final class SessionPrivacyCleanupTests: XCTestCase {
             clearCookies: { calls.append("cookies") },
             clearDrafts: { calls.append("drafts") },
             clearFollowingSnapshot: { calls.append("following") },
+            clearReadingHistory: { calls.append("reading") },
             reloadWidgets: { calls.append("widgets") }
         )
 
-        XCTAssertEqual(calls, ["cookies", "drafts", "following", "widgets"])
+        XCTAssertEqual(calls, ["cookies", "drafts", "following", "reading", "widgets"])
     }
 }

@@ -1,8 +1,12 @@
 import SwiftUI
 
 struct MessageListView: View {
-    @StateObject private var viewModel = MessageListViewModel()
+    @StateObject private var viewModel: MessageListViewModel
     @EnvironmentObject var themeManager: ThemeManager
+
+    init(viewModel: MessageListViewModel? = nil) {
+        _viewModel = StateObject(wrappedValue: viewModel ?? MessageListViewModel())
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,7 +34,7 @@ struct MessageListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                NavigationLink(value: Route.composeMessage(recipient: "", subject: "", threadID: nil)) {
+                RouteLink(route: .composeMessage(recipient: "", subject: "", threadID: nil)) {
                     Image(systemName: "square.and.pencil")
                 }
                 .accessibilityLabel(L10n.Message.newMessage)
@@ -40,22 +44,18 @@ struct MessageListView: View {
         .task {
             guard viewModel.threads.isEmpty else { return }
             await viewModel.loadMessages()
+            // Opening the list is what turns the site's message light off.
+            await UnreadMonitor.shared.refresh()
         }
         .refreshable { await viewModel.loadMessages() }
     }
 
     private var messageList: some View {
         List(viewModel.threads) { thread in
-            NavigationLink(value: Route.messageThread(link: thread.link, title: thread.username)) {
+            RouteLink(route: .messageThread(link: thread.link, title: thread.username)) {
                 HStack(alignment: .top, spacing: 12) {
                     ZStack(alignment: .topTrailing) {
-                        Circle()
-                            .fill(themeManager.current.accentColor.opacity(0.14))
-                            .frame(width: 46, height: 46)
-                        Text(String(thread.username.prefix(1)).uppercased())
-                            .font(.headline)
-                            .foregroundColor(themeManager.current.accentColor)
-                            .frame(width: 46, height: 46)
+                        UserAvatarView(username: thread.username, url: thread.avatarURL, size: 46)
                         if thread.isUnread {
                             Circle()
                                 .fill(themeManager.current.accentColor)

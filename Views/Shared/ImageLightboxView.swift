@@ -108,7 +108,10 @@ private struct ZoomableImage: View {
             .scaleEffect(scale)
             .offset(offset)
             .contentShape(Rectangle())
-            .gesture(magnificationGesture.simultaneously(with: dragGesture))
+            .simultaneousGesture(magnificationGesture)
+            // At its natural size a drag belongs to the pager, which would
+            // otherwise never see the swipe to the next image.
+            .gesture(dragGesture, including: scale > 1 ? .all : .subviews)
             .onTapGesture(count: 2) {
                 withAnimation(.spring(response: 0.3)) {
                     if scale > 1 {
@@ -137,7 +140,7 @@ private struct ZoomableImage: View {
                     .foregroundColor(.white.opacity(0.8))
             }
         } else {
-            CachedRemoteImage(url: url, contentMode: .fit)
+            CachedRemoteImage(url: url, contentMode: .fit, background: .clear)
         }
     }
 
@@ -158,7 +161,6 @@ private struct ZoomableImage: View {
     private var dragGesture: some Gesture {
         DragGesture()
             .onChanged { value in
-                guard scale > 1 else { return }
                 offset = CGSize(
                     width: committedOffset.width + value.translation.width,
                     height: committedOffset.height + value.translation.height

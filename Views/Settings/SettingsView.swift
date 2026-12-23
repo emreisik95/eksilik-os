@@ -6,6 +6,7 @@ struct SettingsView: View {
     @EnvironmentObject var preferences: UserPreferences
 
     @State var currentIconName: String? = UIApplication.shared.alternateIconName
+    @State var feedbackDraft = FeedbackDraft()
     @State var showLogoutConfirmation = false
 
     private var sections: [SettingsSectionDescriptor] {

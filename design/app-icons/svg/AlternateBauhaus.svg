@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- bauhaus: a drop built from one square and three quarter circles -->
+  <defs>
+    
+  </defs>
+  <rect width="1024" height="1024" fill="#F2E8D5"/>
+  <g transform="translate(512 570) rotate(45)"><rect x="-304" y="-304" width="304" height="304" fill="#E03C2D"/><path d="M0,0 V-304 A304,304 0 0 1 304,0 Z" fill="#F5B81F"/><path d="M0,0 H-304 A304,304 0 0 0 0,304 Z" fill="#1F4FA3"/><path d="M0,0 V304 A304,304 0 0 0 304,0 Z" fill="#1A1A1A"/><path d="M0,0 H152.0 A152.0,152.0 0 0 1 0,152.0 Z" fill="#F2E8D5"/><circle cx="-152.0" cy="-152.0" r="74" fill="#F2E8D5"/></g>
+</svg>

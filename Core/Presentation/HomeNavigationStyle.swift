@@ -3,6 +3,7 @@ import Foundation
 enum HomeNavigationStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     case classicBottom
     case topRail
+    case segmentedTop
     case floatingDock
     case sidebar
     case menuLauncher
@@ -13,6 +14,7 @@ enum HomeNavigationStyle: String, CaseIterable, Codable, Identifiable, Sendable 
         switch self {
         case .classicBottom: return "klasik alt bar"
         case .topRail: return "üst şerit"
+        case .segmentedTop: return "metin sekmeler"
         case .floatingDock: return "yüzen dock"
         case .sidebar: return "yan panel"
         case .menuLauncher: return "menü başlatıcı"
@@ -23,6 +25,7 @@ enum HomeNavigationStyle: String, CaseIterable, Codable, Identifiable, Sendable 
         switch self {
         case .classicBottom: return "tanıdık, tam genişlikte sekmeler"
         case .topRail: return "içeriğin üstünde hızlı geçiş şeridi"
+        case .segmentedTop: return "üstte simgesiz, tek parça sekme şeridi"
         case .floatingDock: return "ikon ağırlıklı, tek elle erişilen dock"
         case .sidebar: return "menü düğmesiyle açılan geniş yan panel"
         case .menuLauncher: return "kalabalığı gizleyen kompakt açılır menü"
@@ -33,6 +36,7 @@ enum HomeNavigationStyle: String, CaseIterable, Codable, Identifiable, Sendable 
         switch self {
         case .classicBottom: return "rectangle.bottomthird.inset.filled"
         case .topRail: return "rectangle.topthird.inset.filled"
+        case .segmentedTop: return "rectangle.split.3x1"
         case .floatingDock: return "capsule"
         case .sidebar: return "sidebar.left"
         case .menuLauncher: return "square.grid.2x2"
@@ -69,6 +73,9 @@ struct HomeTabDefinition: Identifiable, Hashable, Sendable {
         HomeTabDefinition(id: "kenar", name: "kenar", systemImage: "bookmark", requiresLogin: true),
         HomeTabDefinition(id: "caylaklar", name: "çaylaklar", systemImage: "leaf", requiresLogin: false),
         HomeTabDefinition(id: "cop", name: "çöp", systemImage: "trash", requiresLogin: true),
+        HomeTabDefinition(
+            id: "basiboslar", name: "başıboşlar", systemImage: "questionmark.folder", requiresLogin: true
+        ),
     ]
 }
 
@@ -83,7 +90,7 @@ enum HomeTabCatalog {
 
     static func migratedVisibility(_ storedVisible: [String]) -> [String] {
         guard !storedVisible.isEmpty else { return [] }
-        let legacyVisible = defaultOrder.filter { $0 != "eksiSeyler" }
+        let legacyVisible = previousDefaultOrder.filter { $0 != "eksiSeyler" }
         if Set(storedVisible) == Set(legacyVisible) {
             return storedVisible + ["eksiSeyler"]
         }

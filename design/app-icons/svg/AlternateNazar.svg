@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- nazar: drop shaped evil eye bead hanging on a cord -->
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.45" r="0.75" ><stop offset="0" stop-color="#FFE9CF" stop-opacity="1"/><stop offset="1" stop-color="#F6BE8F" stop-opacity="1"/></radialGradient>
+    <radialGradient id="cob" cx="0.38" cy="0.35" r="0.8" ><stop offset="0" stop-color="#3E74F2" stop-opacity="1"/><stop offset="0.6" stop-color="#1741BF" stop-opacity="1"/><stop offset="1" stop-color="#0B2378" stop-opacity="1"/></radialGradient>
+    <radialGradient id="sky" cx="0.4" cy="0.35" r="0.75" ><stop offset="0" stop-color="#A5E6FF" stop-opacity="1"/><stop offset="1" stop-color="#43B4EE" stop-opacity="1"/></radialGradient>
+    <filter id="sh" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1624" height="1624"><feGaussianBlur stdDeviation="26"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <path d="M512,-20 V214" stroke="#8C3B22" stroke-width="16"/>
+  <path d="M512,190 C596,326 792,428 792,634 A280,280 0 0 1 232,634 C232,428 428,326 512,190 Z" transform="translate(22 40)" fill="#9C4A22" opacity=".45" filter="url(#sh)"/>
+  <path d="M512,190 C596,326 792,428 792,634 A280,280 0 0 1 232,634 C232,428 428,326 512,190 Z" fill="url(#cob)"/><circle cx="512" cy="254" r="19" fill="#F9CFA4"/><path d="M512,-20 V252" stroke="#A9492B" stroke-width="13" stroke-linecap="round"/>
+  <circle cx="512" cy="632" r="196" fill="#FFFFFF"/><circle cx="512" cy="632" r="134" fill="url(#sky)"/><circle cx="512" cy="632" r="68" fill="#0A1230"/><circle cx="488" cy="606" r="19" fill="#FFFFFF"/>
+  <path d="M284,588 C294,504 344,448 398,394" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" opacity=".7"/>
+</svg>

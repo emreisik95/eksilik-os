@@ -1,0 +1,32 @@
+name: WidgetHomeSmoke
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGNING_ALLOWED: NO
+    SWIFT_VERSION: "5.9"
+targets:
+  WidgetSmokeHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.emreisik.WidgetSmokeFixture
+  WidgetHomeTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: WidgetSmokeHost
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.emreisik.WidgetSmokeFixture.tests
+      TEST_TARGET_NAME: WidgetSmokeHost
+schemes:
+  WidgetHomeSmoke:
+    build:
+      targets:
+        WidgetSmokeHost: all
+    test:
+      targets: [WidgetHomeTests]

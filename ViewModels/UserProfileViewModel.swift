@@ -10,6 +10,8 @@ final class UserProfileViewModel: ObservableObject {
     @Published var hasMoreEntries = true
     @Published var error: String?
     @Published var selectedTab: ProfileTab = .entries
+    @Published private(set) var changingRelation: ProfileRelation.Kind?
+    @Published var actionError: String?
     private var currentPage = 1
     private var currentFilter = "son-entryleri"
     private var entriesGeneration = UUID()
@@ -36,12 +38,14 @@ final class UserProfileViewModel: ObservableObject {
         ("en beğenilenleri", "en-begenilenleri"),
     ]
 
-    private let userService = UserService()
-    private let entryService = EntryService()
+    private let userService: UserService
+    private let entryService: EntryService
     let username: String
 
-    init(username: String) {
+    init(username: String, userService: UserService = UserService(), entryService: EntryService = EntryService()) {
         self.username = username
+        self.userService = userService
+        self.entryService = entryService
     }
 
     func loadProfile() async {
@@ -113,7 +117,9 @@ final class UserProfileViewModel: ObservableObject {
         let filter = currentFilter
         let nextPage = currentPage + 1
         isLoadingMore = true
-        defer { isLoadingMore = false }
+        defer {
+            if entriesGeneration == generation { isLoadingMore = false }
+        }
         do {
             let entries = try await userService.fetchProfileEntries(username: username, filter: filter, page: nextPage)
             guard entriesGeneration == generation, currentFilter == filter else { return }
@@ -134,19 +140,54 @@ final class UserProfileViewModel: ObservableObject {
         }
     }
 
-    func vote(for entry: UserProfile.ProfileEntry, rate: Int) async {
-        guard let index = profile?.entries.firstIndex(where: { $0.id == entry.id }) else { return }
-        let currentState = entry.voteState
+    func toggleRelation(_ kind: ProfileRelation.Kind) async {
+        guard changingRelation == nil,
+              let relation = profile?.relations.first(where: { $0.kind == kind }) else { return }
+        changingRelation = kind
+        defer { changingRelation = nil }
         do {
-            if (rate == 1 && currentState == .upvoted) || (rate == -1 && currentState == .downvoted) {
+            try await userService.setRelation(kind, authorID: relation.authorID, isActive: !relation.isActive)
+            guard let index = profile?.relations.firstIndex(where: { $0.kind == kind }) else { return }
+            profile?.relations[index].isActive = !relation.isActive
+        } catch {
+            actionError = error.localizedDescription
+        }
+    }
+
+    func vote(for entry: UserProfile.ProfileEntry, rate: Int) async {
+        guard let current = profile?.entries.first(where: { $0.id == entry.id }) else { return }
+        let requested: Entry.VoteState = rate == 1 ? .upvoted : .downvoted
+        let remove = (rate == 1 || rate == -1) && current.voteState == requested
+        do {
+            if remove {
                 try await entryService.removeVote(entryId: entry.id, rate: rate)
-                profile?.entries[index].voteState = .none
             } else {
                 try await entryService.vote(entryId: entry.id, rate: rate)
-                profile?.entries[index].voteState = rate == 1 ? .upvoted : .downvoted
             }
+            guard let index = profile?.entries.firstIndex(where: { $0.id == entry.id }),
+                  var updated = profile?.entries[index] else { return }
+            let next: Entry.VoteState = remove ? .none : requested
+            updated.likeCount = max(0, updated.likeCount + updated.voteState.likeDelta(to: next))
+            updated.voteState = next
+            profile?.entries[index] = updated
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    /// Shows an entry as it reads now, after an edit elsewhere in the app.
+    func refreshEntry(id: String) async {
+        guard profile?.entries.contains(where: { $0.id == id }) == true else { return }
+        do {
+            let fresh = try await entryService.fetchEntry(id: id)
+            guard let index = profile?.entries.firstIndex(where: { $0.id == id }),
+                  var updated = profile?.entries[index] else { return }
+            updated.contentHTML = fresh.contentHTML
+            updated.date = fresh.date
+            updated.imageURLs = fresh.imageURLs
+            profile?.entries[index] = preParseEntries([updated])[0]
+        } catch {
+            actionError = error.localizedDescription
         }
     }
 
@@ -155,22 +196,23 @@ final class UserProfileViewModel: ObservableObject {
             try await entryService.deleteEntry(id: id)
             profile?.entries.removeAll { $0.id == id }
         } catch {
-            self.error = error.localizedDescription
+            actionError = error.localizedDescription
         }
     }
 
     func toggleFavorite(for entry: UserProfile.ProfileEntry) async {
-        guard let index = profile?.entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        guard let current = profile?.entries.first(where: { $0.id == entry.id }) else { return }
+        let target = !current.isFavorited
         do {
-            if entry.isFavorited {
-                try await entryService.unfavorite(entryId: entry.id)
-                profile?.entries[index].isFavorited = false
-                profile?.entries[index].favoriteCount -= 1
-            } else {
+            if target {
                 try await entryService.favorite(entryId: entry.id)
-                profile?.entries[index].isFavorited = true
-                profile?.entries[index].favoriteCount += 1
+            } else {
+                try await entryService.unfavorite(entryId: entry.id)
             }
+            guard let index = profile?.entries.firstIndex(where: { $0.id == entry.id }),
+                  profile?.entries[index].isFavorited != target else { return }
+            profile?.entries[index].isFavorited = target
+            profile?.entries[index].favoriteCount += target ? 1 : -1
         } catch {
             self.error = error.localizedDescription
         }
@@ -181,8 +223,8 @@ final class UserProfileViewModel: ObservableObject {
         let prefs = UserPreferences()
 
         return raw.map { entry in
-            var e = entry
-            e.parsedContent = HTMLContentRenderer.render(
+            var rendered = entry
+            rendered.parsedContent = HTMLContentRenderer.render(
                 html: entry.contentHTML,
                 fontSize: prefs.selectedFontSize,
                 fontName: prefs.selectedFont,
@@ -190,7 +232,7 @@ final class UserProfileViewModel: ObservableObject {
                 linkColorHex: theme.linkColor.hexString,
                 spoilerBgHex: theme.spoilerBackgroundHex
             )
-            return e
+            return rendered
         }
     }
 

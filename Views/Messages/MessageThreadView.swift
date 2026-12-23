@@ -23,6 +23,11 @@ struct MessageThreadView: View {
         )
     }
 
+    init(viewModel: MessageThreadViewModel, composer: MessageComposeViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+        _composer = StateObject(wrappedValue: composer)
+    }
+
     var body: some View {
         conversation
             .background(themeManager.current.backgroundColor.ignoresSafeArea())
@@ -58,6 +63,9 @@ struct MessageThreadView: View {
                                 EmptyStateView(message: L10n.Message.noMessages)
                                     .padding(.top, 80)
                             } else {
+                                if viewModel.hasOlderMessages {
+                                    olderMessagesButton(proxy)
+                                }
                                 ForEach(viewModel.messages) { message in
                                     messageBubble(message)
                                         .id(message.id)
@@ -92,9 +100,15 @@ struct MessageThreadView: View {
         )
         let isOutgoing = side == .trailing
 
-        return HStack(alignment: .bottom, spacing: 8) {
+        return HStack(alignment: .top, spacing: 8) {
             if isOutgoing {
                 Spacer(minLength: 54)
+            } else {
+                UserAvatarView(
+                    username: message.sender.isEmpty ? viewModel.threadTitle : message.sender,
+                    url: viewModel.participantAvatarURL,
+                    size: 32
+                )
             }
 
             VStack(alignment: isOutgoing ? .trailing : .leading, spacing: 5) {
@@ -248,5 +262,37 @@ struct MessageThreadView: View {
             get: { composer.error != nil },
             set: { if !$0 { composer.error = nil } }
         )
+    }
+}
+
+private extension MessageThreadView {
+    func olderMessagesButton(_ proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: 4) {
+            Button {
+                Task {
+                    let firstShown = viewModel.messages.first?.id
+                    await viewModel.loadOlderMessages()
+                    guard viewModel.messages.first?.id != firstShown else { return }
+                    proxy.scrollTo(firstShown, anchor: .top)
+                }
+            } label: {
+                if viewModel.isLoadingOlder {
+                    ProgressView()
+                } else {
+                    Text(L10n.Message.loadOlder)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundColor(themeManager.current.accentColor)
+                }
+            }
+            .buttonStyle(.plain)
+            .frame(minHeight: 44)
+            .disabled(viewModel.isLoadingOlder)
+
+            if let error = viewModel.olderError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundColor(themeManager.current.dateColor)
+            }
+        }
     }
 }

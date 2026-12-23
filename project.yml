@@ -37,7 +37,11 @@ targets:
         CFBundleDisplayName: "ek$ilik"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        BGTaskSchedulerPermittedIdentifiers:
+          - emre.isik.Eksilik.unread-refresh
         ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes:
+          - fetch
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -63,6 +67,42 @@ targets:
             AlternateNoir:
               CFBundleIconFiles:
                 - AlternateNoir
+            AlternateTile:
+              CFBundleIconFiles:
+                - AlternateTile
+            AlternateNazar:
+              CFBundleIconFiles:
+                - AlternateNazar
+            AlternateTea:
+              CFBundleIconFiles:
+                - AlternateTea
+            AlternateSimit:
+              CFBundleIconFiles:
+                - AlternateSimit
+            AlternatePickle:
+              CFBundleIconFiles:
+                - AlternatePickle
+            AlternateCat:
+              CFBundleIconFiles:
+                - AlternateCat
+            AlternateVinyl:
+              CFBundleIconFiles:
+                - AlternateVinyl
+            AlternateCassette:
+              CFBundleIconFiles:
+                - AlternateCassette
+            AlternateOrigami:
+              CFBundleIconFiles:
+                - AlternateOrigami
+            AlternateBauhaus:
+              CFBundleIconFiles:
+                - AlternateBauhaus
+            AlternateSpace:
+              CFBundleIconFiles:
+                - AlternateSpace
+            AlternateGlass:
+              CFBundleIconFiles:
+                - AlternateGlass
             AlternateTerminal:
               CFBundleIconFiles:
                 - AlternateTerminal
@@ -109,6 +149,42 @@ targets:
             AlternateNoir:
               CFBundleIconFiles:
                 - AlternateNoir
+            AlternateTile:
+              CFBundleIconFiles:
+                - AlternateTile
+            AlternateNazar:
+              CFBundleIconFiles:
+                - AlternateNazar
+            AlternateTea:
+              CFBundleIconFiles:
+                - AlternateTea
+            AlternateSimit:
+              CFBundleIconFiles:
+                - AlternateSimit
+            AlternatePickle:
+              CFBundleIconFiles:
+                - AlternatePickle
+            AlternateCat:
+              CFBundleIconFiles:
+                - AlternateCat
+            AlternateVinyl:
+              CFBundleIconFiles:
+                - AlternateVinyl
+            AlternateCassette:
+              CFBundleIconFiles:
+                - AlternateCassette
+            AlternateOrigami:
+              CFBundleIconFiles:
+                - AlternateOrigami
+            AlternateBauhaus:
+              CFBundleIconFiles:
+                - AlternateBauhaus
+            AlternateSpace:
+              CFBundleIconFiles:
+                - AlternateSpace
+            AlternateGlass:
+              CFBundleIconFiles:
+                - AlternateGlass
             AlternateTerminal:
               CFBundleIconFiles:
                 - AlternateTerminal
@@ -145,8 +221,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik
-        MARKETING_VERSION: "2.0.7"
-        CURRENT_PROJECT_VERSION: "20"
+        MARKETING_VERSION: "2.0.8"
+        CURRENT_PROJECT_VERSION: "23"
         CODE_SIGN_ENTITLEMENTS: EksilikApp.entitlements
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -183,8 +259,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.widget
-        MARKETING_VERSION: "2.0.7"
-        CURRENT_PROJECT_VERSION: "20"
+        LM_FORCE_LINK_GENERATION: YES
+        MARKETING_VERSION: "2.0.8"
+        CURRENT_PROJECT_VERSION: "23"
         CODE_SIGN_ENTITLEMENTS: EksilikWidget.entitlements
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -201,12 +278,47 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: EksilikTests
+        excludes:
+          - Widget/Extension
     dependencies:
       - target: EksilikApp
       - package: Kanna
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.9"
+
+  EksilikWidgetTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: EksilikWidget
+        excludes:
+          - EksilikWidgetBundle.swift
+          - PrivacyInfo.xcprivacy
+      - path: Core/Widget
+      - path: EksilikTests/Widget/Extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.widgettests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.9"
+
+  EksilikUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: EksilikUITests
+    dependencies:
+      - target: EksilikApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: emre.isik.Eksilik.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: EksilikApp
         SWIFT_VERSION: "5.9"
 
 schemes:
@@ -218,5 +330,9 @@ schemes:
       config: Debug
     test:
       config: Debug
+      environmentVariables:
+        EKSI_BASE_URL: "http://127.0.0.1:1"
       targets:
         - EksilikTests
+        - EksilikWidgetTests
+        - EksilikUITests

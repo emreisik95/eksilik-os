@@ -1,12 +1,17 @@
 import SwiftUI
 
 struct ProfileView: View {
-    @StateObject private var viewModel: UserProfileViewModel
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @StateObject var viewModel: UserProfileViewModel
+    @StateObject var navigation = NavigationCoordinator()
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var session: SessionManager
+    @Environment(\.openRoute) private var openRoute
+    @State var showsMessages = false
+    @State var relationToConfirm: ProfileRelation.Kind?
     @State private var entryToDelete: UserProfile.ProfileEntry?
     @State private var galleryPresentation: ImageGalleryPresentation?
-    /// When true, wraps in NavigationStack (tab root). When false, used as push destination.
+    /// The profile tab owns its navigation. A linked profile uses the enclosing stack.
     var isRoot: Bool = false
 
     init(username: String, isRoot: Bool = false) {
@@ -14,39 +19,29 @@ struct ProfileView: View {
         self.isRoot = isRoot
     }
 
-    var body: some View {
-        if isRoot {
-            NavigationStack {
-                content
-                    .navigationDestination(for: Route.self) { route in
-                        destinationView(for: route)
-                    }
-            }
-        } else {
-            content
-        }
+    init(viewModel: UserProfileViewModel, isRoot: Bool = false) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+        self.isRoot = isRoot
     }
-}
 
-private extension ProfileView {
-    private var content: some View {
-        ZStack {
-            themeManager.current.backgroundColor.ignoresSafeArea()
-
-            if viewModel.isLoading && viewModel.profile == nil {
-                ProfileSkeletonView()
-            } else if let profile = viewModel.profile {
-                profileContent(profile)
-            } else if let error = viewModel.error {
-                ErrorView(message: error) {
-                    Task { await viewModel.loadProfile() }
+    var body: some View {
+        Group {
+            if isRoot {
+                RouteNavigationSplitView(coordinator: navigation) {
+                    profileSidebar
+                } detail: {
+                    profileDetail
                 }
+            } else {
+                profilePage
             }
         }
-        .navigationTitle(viewModel.profile?.nick ?? viewModel.username)
-        .navigationBarTitleDisplayMode(.inline)
-        .modifier(ProfileMessageToolbarModifier(isRoot: isRoot))
         .task { await viewModel.loadProfile() }
+        .onReceive(NotificationCenter.default.publisher(for: .entryEdited)) { note in
+            guard let id = note.object as? String else { return }
+            Task { await viewModel.refreshEntry(id: id) }
+        }
+        .modifier(ProfileRelationAlerts(viewModel: viewModel, relationToConfirm: $relationToConfirm))
         .fullScreenCover(item: $galleryPresentation) { presentation in
             ImageLightboxView(presentation: presentation)
         }
@@ -63,74 +58,96 @@ private extension ProfileView {
             Button(L10n.Entry.cancel, role: .cancel) { entryToDelete = nil }
         }
     }
+}
 
+extension ProfileView {
     @ViewBuilder
-    private func profileContent(_ profile: UserProfile) -> some View {
+    func profileState<Content: View>(
+        @ViewBuilder content: (UserProfile) -> Content
+    ) -> some View {
+        if let profile = viewModel.profile {
+            content(profile)
+        } else if let error = viewModel.error {
+            ErrorView(message: error) {
+                Task { await viewModel.loadProfile() }
+            }
+        } else {
+            ProfileSkeletonView()
+        }
+    }
+
+    func compactProfile(_ profile: UserProfile) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                // Header
                 profileHeader(profile)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-
                 Divider().overlay(themeManager.current.separatorColor)
-
-                // Tab picker
                 tabPicker
-
                 Divider().overlay(themeManager.current.separatorColor)
-
-                // Entry list
-                if viewModel.isLoadingEntries && profile.entries.isEmpty {
-                    VStack(spacing: 10) {
-                        ProgressView()
-                        Text("entry'ler yükleniyor")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 40)
-                } else if profile.entries.isEmpty {
-                    Text(L10n.Entry.noEntries)
-                        .foregroundColor(.gray)
-                        .padding(.top, 40)
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(profile.entries) { entry in
-                            profileEntryRow(entry)
-                            Divider().overlay(themeManager.current.separatorColor)
-                        }
-
-                        if viewModel.hasMoreEntries {
-                            Button {
-                                Task { await viewModel.loadMoreEntries() }
-                            } label: {
-                                if viewModel.isLoadingMore {
-                                    ProgressView()
-                                        .padding()
-                                } else {
-                                    Text("daha fazla göster")
-                                        .font(.subheadline)
-                                        .foregroundColor(themeManager.current.accentColor)
-                                        .padding()
-                                }
-                            }
-                        }
-                    }
-                }
+                profileEntries(profile)
             }
         }
         .refreshable { await viewModel.refreshProfile() }
     }
 
+    @ViewBuilder
+    func profileEntries(_ profile: UserProfile) -> some View {
+        if viewModel.isLoadingEntries && profile.entries.isEmpty {
+            VStack(spacing: 10) {
+                ProgressView()
+                Text("entry'ler yükleniyor")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 40)
+        } else if profile.entries.isEmpty {
+            Text(L10n.Entry.noEntries)
+                .foregroundColor(.gray)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 40)
+        } else {
+            LazyVStack(spacing: 0) {
+                ForEach(profile.entries) { entry in
+                    ProfileEntryRow(
+                        viewModel: viewModel,
+                        entry: entry,
+                        onOpen: open,
+                        onOpenImages: openLightbox(images:index:),
+                        onDelete: { entryToDelete = entry }
+                    )
+                    Divider().overlay(themeManager.current.separatorColor)
+                }
+
+                if viewModel.hasMoreEntries {
+                    Button {
+                        Task { await viewModel.loadMoreEntries() }
+                    } label: {
+                        if viewModel.isLoadingMore {
+                            ProgressView().padding()
+                        } else {
+                            Text("daha fazla göster")
+                                .font(.subheadline)
+                                .foregroundColor(themeManager.current.accentColor)
+                                .padding()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Header
 
     @ViewBuilder
-    private func profileHeader(_ profile: UserProfile) -> some View {
+    func profileHeader(_ profile: UserProfile) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             profileIdentity(profile)
             profileBadges(profile)
             profileStats(profile)
+            followButton(profile)
+            profileExtraLinks(profile)
             profileJoinDate(profile)
         }
     }
@@ -211,9 +228,7 @@ private extension ProfileView {
         destinationTitle: String = ""
     ) -> some View {
         if let path {
-            NavigationLink {
-                ProfileConnectionsView(path: path, title: destinationTitle)
-            } label: {
+            RouteLink(route: .profileConnections(path: path, title: destinationTitle)) {
                 profileStatLabel(value: value, label: label, isActionable: true)
             }
             .buttonStyle(.plain)
@@ -250,7 +265,7 @@ private extension ProfileView {
             HStack(spacing: 0) {
                 ForEach(UserProfileViewModel.ProfileTab.allCases, id: \.self) { tab in
                     Button {
-                        Task { await viewModel.selectTab(tab) }
+                        selectTab(tab)
                     } label: {
                         Text(tab.title)
                             .font(.subheadline.weight(viewModel.selectedTab == tab ? .semibold : .regular))
@@ -261,13 +276,7 @@ private extension ProfileView {
                 }
 
                 // Stats dropdown
-                Menu {
-                    ForEach(viewModel.statsOptions, id: \.1) { option in
-                        Button(option.0) {
-                            Task { await viewModel.loadStatsFilter(option.1) }
-                        }
-                    }
-                } label: {
+                statsMenu {
                     HStack(spacing: 4) {
                         Text(L10n.Profile.stats)
                             .font(.subheadline)
@@ -282,112 +291,18 @@ private extension ProfileView {
         }
     }
 
-    // MARK: - Entry Row
-
-    @ViewBuilder
-    private func profileEntryRow(_ entry: UserProfile.ProfileEntry) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Pinned indicator
-            if entry.isPinned {
-                HStack(spacing: 4) {
-                    Image(systemName: "pin.fill")
-                        .font(.caption2)
-                    Text("sabitlenmiş entry")
-                        .font(.caption2)
-                }
-                .foregroundColor(.gray)
+    /// The profile tab is outside its own navigation stack, so it cannot read
+    /// the stack's `openRoute`.
+    private func open(_ route: Route) {
+        if isRoot {
+            if horizontalSizeClass == .regular {
+                navigation.show(route)
+            } else {
+                navigation.push(route)
             }
-
-            // Topic title
-            if !entry.topicTitle.isEmpty {
-                NavigationLink(value: Route.entryList(link: entry.topicLink, title: entry.topicTitle)) {
-                    Text(entry.topicTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(themeManager.current.accentColor)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-
-            // Entry content
-            EntryTextView(attributedText: entry.parsedContent)
-
-            // Inline images
-            if !entry.imageURLs.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(Array(entry.imageURLs.enumerated()), id: \.element) { index, urlStr in
-                            CachedRemoteImage(url: urlStr)
-                                .frame(width: 160, height: 120)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                                .contentShape(Rectangle())
-                                .onTapGesture { openLightbox(images: entry.imageURLs, index: index) }
-                        }
-                    }
-                }
-            }
-
-            // Author + date
-            HStack(alignment: .bottom) {
-                Text(entry.author)
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(themeManager.current.accentColor)
-                Spacer()
-                Text(entry.date)
-                    .font(.caption2)
-                    .foregroundColor(themeManager.current.dateColor)
-            }
-
-            // Action bar
-            HStack(spacing: 20) {
-                // Favorite
-                Button {
-                    Task { await viewModel.toggleFavorite(for: entry) }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: entry.isFavorited ? "star.fill" : "star")
-                        Text("\(entry.favoriteCount)")
-                            .font(.caption2)
-                    }
-                    .foregroundColor(entry.isFavorited ? .yellow : .gray)
-                }
-                .buttonStyle(.plain)
-
-                // Vote buttons (only for other users' entries)
-                if session.isLoggedIn && entry.author != session.username {
-                    Button {
-                        Task { await viewModel.vote(for: entry, rate: 1) }
-                    } label: {
-                        Image(systemName: entry.voteState == .upvoted ? "chevron.up.circle.fill" : "chevron.up.circle")
-                            .foregroundColor(entry.voteState == .upvoted ? themeManager.current.accentColor : .gray)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        Task { await viewModel.vote(for: entry, rate: -1) }
-                    } label: {
-                        Image(systemName: entry.voteState == .downvoted ? "chevron.down.circle.fill" : "chevron.down.circle")
-                            .foregroundColor(entry.voteState == .downvoted ? .red : .gray)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                // Delete (own entries only)
-                if entry.author == session.username {
-                    Button {
-                        entryToDelete = entry
-                    } label: {
-                        Image(systemName: "trash")
-                            .foregroundColor(.red.opacity(0.7))
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Spacer()
-            }
-            .font(.caption)
+        } else {
+            openRoute?(route)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
     }
 
     private func openLightbox(images: [String], index: Int) {

@@ -61,6 +61,17 @@ final class ImageURLNormalizerTests: XCTestCase {
         ))
     }
 
+    func testATappedImageLinkOpensAtItsPlaceAmongTheEntrysImages() {
+        let images = ["https://cdn.example.com/first.png", "//cdn.example.com/second.jpg"]
+        let inside = ImageGalleryPresentation.position(of: "//cdn.example.com/second.jpg", in: images)
+        XCTAssertEqual(inside.imageURLs, ["https://cdn.example.com/first.png", "https://cdn.example.com/second.jpg"])
+        XCTAssertEqual(inside.index, 1)
+
+        let outside = ImageGalleryPresentation.position(of: "https://cdn.example.com/other.png", in: images)
+        XCTAssertEqual(outside.imageURLs, ["https://cdn.example.com/other.png"])
+        XCTAssertEqual(outside.index, 0)
+    }
+
     func testTrustedOfflineGalleryPreservesLocalFileURLs() throws {
         let local = FileManager.default.temporaryDirectory
             .appendingPathComponent("saved-seyler-image.jpg")

@@ -9,6 +9,8 @@ struct TopicEntry: TimelineEntry {
     let theme: WidgetTheme
     let username: String?
 
+    var isPrivacySensitive: Bool { source == .following }
+
     static let placeholder = TopicEntry(
         date: Date(),
         topics: [
@@ -21,32 +23,43 @@ struct TopicEntry: TimelineEntry {
 }
 
 struct TopicsProvider: AppIntentTimelineProvider {
+    var store = WidgetSnapshotStore.shared
+    var now: () -> Date = Date.init
+    var load: (URLRequest) async throws -> (Data, URLResponse) = { request in
+        try await URLSession.shared.data(for: request)
+    }
+
     func placeholder(in context: Context) -> TopicEntry {
         .placeholder
     }
 
     func snapshot(for intent: EksilikWidgetIntent, in context: Context) async -> TopicEntry {
-        if context.isPreview { return .placeholder }
+        await snapshot(for: intent, isPreview: context.isPreview)
+    }
+
+    func snapshot(for intent: EksilikWidgetIntent, isPreview: Bool) async -> TopicEntry {
+        if isPreview { return .placeholder }
         return await fetchEntry(for: intent)
     }
 
     func timeline(for intent: EksilikWidgetIntent, in context: Context) async -> Timeline<TopicEntry> {
+        await timeline(for: intent)
+    }
+
+    func timeline(for intent: EksilikWidgetIntent) async -> Timeline<TopicEntry> {
         let entry = await fetchEntry(for: intent)
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: Date())
-            ?? Date().addingTimeInterval(30 * 60)
-        return Timeline(entries: [entry], policy: .after(nextUpdate))
+        return Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(30 * 60)))
     }
 
     private func fetchEntry(for intent: EksilikWidgetIntent) async -> TopicEntry {
-        if intent.source == .following {
-            let cachedTopics = WidgetSnapshotStore.shared.load(source: .following)?.items ?? []
-            let topics = cachedTopics.isEmpty
-                ? [messageItem("takip akışı için uygulamayı bir kez aç")]
-                : cachedTopics
-            return makeEntry(intent: intent, topics: topics)
-        }
-
         guard let url = sourceURL(for: intent) else {
+            if intent.source == .following {
+                let cachedTopics = store.load(source: .following)?.items ?? []
+                let topics = cachedTopics.isEmpty
+                    ? [messageItem("takip akışı için uygulamayı bir kez aç")]
+                    : cachedTopics
+                return makeEntry(intent: intent, topics: topics)
+            }
             return makeEntry(intent: intent, topics: [messageItem("kullanıcı adı giriniz")])
         }
 
@@ -58,8 +71,9 @@ struct TopicsProvider: AppIntentTimelineProvider {
         request.timeoutInterval = 10
 
         do {
-            let (data, _) = try await URLSession.shared.data(for: request)
-            guard let html = String(data: data, encoding: .utf8) else {
+            let (data, response) = try await load(request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  let html = String(data: data, encoding: .utf8) else {
                 return cachedEntry(for: intent)
             }
 
@@ -95,7 +109,8 @@ struct TopicsProvider: AppIntentTimelineProvider {
         case .user:
             let nick = (intent.username ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !nick.isEmpty else { return nil }
-            let encoded = nick.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? nick
+            let segment = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
+            guard let encoded = nick.addingPercentEncoding(withAllowedCharacters: segment) else { return nil }
             urlString = "https://eksisozluk.com/biri/\(encoded)"
         case .following:
             return nil
@@ -105,7 +120,7 @@ struct TopicsProvider: AppIntentTimelineProvider {
 
     private func cachedEntry(for intent: EksilikWidgetIntent) -> TopicEntry {
         guard let source = feedSource(for: intent.source),
-              let snapshot = WidgetSnapshotStore.shared.load(source: source),
+              let snapshot = store.load(source: source),
               !snapshot.items.isEmpty else {
             return makeEntry(intent: intent, topics: [messageItem("akış şu an yüklenemedi")])
         }
@@ -114,8 +129,8 @@ struct TopicsProvider: AppIntentTimelineProvider {
 
     private func savePublicSnapshot(_ topics: [WidgetFeedItem], for source: WidgetSource) {
         guard let source = feedSource(for: source) else { return }
-        WidgetSnapshotStore.shared.save(
-            WidgetFeedSnapshot(source: source, items: Array(topics.prefix(15)), updatedAt: Date())
+        store.save(
+            WidgetFeedSnapshot(source: source, items: Array(topics.prefix(15)), updatedAt: now())
         )
     }
 
@@ -131,7 +146,7 @@ struct TopicsProvider: AppIntentTimelineProvider {
 
     private func makeEntry(intent: EksilikWidgetIntent, topics: [WidgetFeedItem]) -> TopicEntry {
         TopicEntry(
-            date: Date(),
+            date: now(),
             topics: topics,
             source: intent.source,
             theme: intent.theme,

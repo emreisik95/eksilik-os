@@ -15,7 +15,8 @@ struct AppIconChoice: Identifiable, Equatable, Sendable {
 
 enum AppIconPresentationPolicy {
     static let choices: [AppIconChoice] = [
-        AppIconChoice(title: "oldschool", iconName: nil, imageName: "AppIcon"),
+        // App icon sets are not loadable by name on every device, so the primary icon has its own preview image.
+        AppIconChoice(title: "oldschool", iconName: nil, imageName: "AppIconPreview"),
         .alternate("kağıt", iconName: "AlternateIcon"),
         .alternate("sözlük", iconName: "AlternateDictionary"),
         .alternate("noir", iconName: "AlternateNoir"),
@@ -30,6 +31,18 @@ enum AppIconPresentationPolicy {
         .alternate("kil", iconName: "AlternateDepth"),
         .alternate("8-bit", iconName: "AlternatePixel"),
         .alternate("ornament", iconName: "AlternateKlasik"),
+        .alternate("çini", iconName: "AlternateTile"),
+        .alternate("nazar", iconName: "AlternateNazar"),
+        .alternate("çay", iconName: "AlternateTea"),
+        .alternate("simit", iconName: "AlternateSimit"),
+        .alternate("turşu", iconName: "AlternatePickle"),
+        .alternate("kedi", iconName: "AlternateCat"),
+        .alternate("plak", iconName: "AlternateVinyl"),
+        .alternate("kaset", iconName: "AlternateCassette"),
+        .alternate("origami", iconName: "AlternateOrigami"),
+        .alternate("bauhaus", iconName: "AlternateBauhaus"),
+        .alternate("uzay", iconName: "AlternateSpace"),
+        .alternate("cam", iconName: "AlternateGlass"),
     ]
 
     static var alternates: [AppIconChoice] {
