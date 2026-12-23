@@ -43,9 +43,14 @@ final class WidgetRenderingTests: XCTestCase {
                 try png(view(items: topics).content(for: family).frame(width: 364, height: height))
             }
             let original = try pixels(topics)
-            let truncated = Array(topics.prefix(limit))
-            XCTAssertEqual(original, try pixels(truncated), "hidden rows changed \(family)")
-            var visible = truncated
+            // The header counts every row, so only what the hidden ones say may change.
+            let otherwiseHidden = topics.enumerated().map { index, item in
+                index < limit
+                    ? item
+                    : WidgetFeedItem(title: "gizli", subtitle: nil, metadata: "7", link: "/gizli--9\(index)")
+            }
+            XCTAssertEqual(original, try pixels(otherwiseHidden), "hidden rows changed \(family)")
+            var visible = topics
             visible[0] = WidgetFeedItem(title: "WWWWWW", subtitle: nil, metadata: "", link: "/degisen--99")
             XCTAssertNotEqual(original, try pixels(visible), "visible title missing for \(family)")
         }
@@ -53,7 +58,7 @@ final class WidgetRenderingTests: XCTestCase {
 
     func testThemePaletteAndConfigurationCoverAllStoreChoices() throws {
         var palettes = Set<String>()
-        for theme in WidgetTheme.allCases {
+        for theme in WidgetTheme.allCases where theme != .app {
             let colors = [theme.bgColor, theme.textColor, theme.accentColor].map { color -> String in
                 var red: CGFloat = 0
                 var green: CGFloat = 0

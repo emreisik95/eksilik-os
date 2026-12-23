@@ -9,6 +9,7 @@ final class ReadingExperienceUITests: XCTestCase {
         addTeardownBlock { server.stop() }
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
         app.launchArguments = [
+            "-onboardingState", "done",
             "-hasSeenEntryFilterSwipeOnboardingV2", "YES",
             "-isLoggedIn", "NO",
         ] + extraArguments
@@ -139,7 +140,10 @@ final class ClientLookUITests: XCTestCase {
     private func launch(_ baseURL: String, _ arguments: [String]) {
         continueAfterFailure = false
         app.launchEnvironment["EKSI_BASE_URL"] = baseURL
-        app.launchArguments = ["-hasSeenEntryFilterSwipeOnboardingV2", "YES", "-offersReadingResume", "NO"] + arguments
+        app.launchArguments = [
+            "-onboardingState", "done",
+            "-hasSeenEntryFilterSwipeOnboardingV2", "YES", "-offersReadingResume", "NO",
+        ] + arguments
         app.launch()
     }
 

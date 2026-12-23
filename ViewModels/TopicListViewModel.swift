@@ -30,7 +30,7 @@ final class TopicListViewModel: ObservableObject {
         listType: ListType,
         topicService: TopicService = TopicService(),
         snapshotStore: WidgetSnapshotStore = .shared,
-        reloadWidget: @escaping () -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: "EksilikWidget") }
+        reloadWidget: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }
     ) {
         self.listType = listType
         self.topicService = topicService
@@ -178,7 +178,7 @@ final class TopicListViewModel: ObservableObject {
             return
         }
 
-        let items = topics.prefix(15).map { topic in
+        let items = topics.prefix(WidgetFeedParser.itemLimit).map { topic in
             WidgetFeedItem(
                 title: topic.title,
                 subtitle: source == .debe ? "debe" : nil,

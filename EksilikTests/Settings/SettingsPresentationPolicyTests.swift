@@ -18,7 +18,7 @@ final class SettingsPresentationPolicyTests: XCTestCase {
         XCTAssertEqual(
             items,
             [
-                .experience, .theme, .entryLayout, .fontSize, .filterStyle, .appIcon,
+                .experience, .theme, .entryLayout, .fontSize, .readingFont, .filterStyle, .appIcon,
                 .homeNavigation, .homeTabs,
                 .reading, .offlineLibrary, .blockedTopics,
                 .login,

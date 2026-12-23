@@ -9,7 +9,10 @@ final class SearchResultsUITests: XCTestCase {
         let server = try TopicFixtureServer(extraRoute: routes.reply)
         let app = XCUIApplication()
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
-        app.launchArguments = ["-isLoggedIn", "NO", "-hasSeenEntryFilterSwipeOnboardingV2", "YES"]
+        app.launchArguments = [
+            "-onboardingState", "done",
+            "-isLoggedIn", "NO", "-hasSeenEntryFilterSwipeOnboardingV2", "YES",
+        ]
         addTeardownBlock { @MainActor in
             app.terminate()
             server.stop()

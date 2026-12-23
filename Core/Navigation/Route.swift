@@ -19,6 +19,8 @@ enum Route: Hashable {
     case editEntry(id: String)
     case composeMessage(recipient: String, subject: String, threadID: String?)
     case entryUsers(EntryUsers.Kind, entryID: String)
+    case offlineLibrary
+    case offlineTopic(id: String, title: String)
     case settings
     case themePicker
     case blockedTopics

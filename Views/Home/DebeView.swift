@@ -114,7 +114,7 @@ struct DebeView: View {
     private func titleRow(_ entry: DebeEntry, chevron: String) -> some View {
         HStack {
             Text(entry.topicTitle)
-                .font(.system(size: CGFloat(preferences.selectedFontSize)))
+                .font(preferences.readingFont.font(size: CGFloat(preferences.selectedFontSize)))
                 .foregroundColor(themeManager.current.labelColor)
                 .multilineTextAlignment(.leading)
             Spacer()

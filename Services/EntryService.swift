@@ -25,6 +25,18 @@ struct EntryService {
     }
 
     func fetchUsers(_ kind: EntryUsers.Kind, entryID: String) async throws -> EntryUsers {
+        var users = try await fetchUserList(kind, entryID: entryID)
+        // The site opens the rookies with a second request; without it their
+        // number still stands in the note.
+        if users.hasUnlistedRookies,
+           let rookies = try? await fetchUserList(.rookieFavorites, entryID: entryID), !rookies.nicks.isEmpty {
+            users.rookies = rookies.nicks
+            users.note = nil
+        }
+        return users
+    }
+
+    private func fetchUserList(_ kind: EntryUsers.Kind, entryID: String) async throws -> EntryUsers {
         EntryUsersParser.parse(html: try await client.fetchHTML(for: .entryUsers(kind, entryID: entryID)))
     }
 

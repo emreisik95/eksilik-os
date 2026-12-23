@@ -4,7 +4,7 @@ enum HTMLContentRenderer {
     static func render(
         html: String,
         fontSize: Int,
-        fontName: String,
+        readingFont: ReadingFont,
         textColorHex: String,
         linkColorHex: String,
         spoilerBgHex: String
@@ -19,7 +19,7 @@ enum HTMLContentRenderer {
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-size: \(fontSize)px;
-            font-family: '\(fontName)', -apple-system, sans-serif;
+            font-family: -apple-system, sans-serif;
             color: \(textColorHex);
             word-wrap: break-word;
             overflow-wrap: break-word;
@@ -48,7 +48,25 @@ enum HTMLContentRenderer {
         while rendered.string.last?.isWhitespace == true {
             rendered.deleteCharacters(in: NSRange(location: rendered.length - 1, length: 1))
         }
-        return rendered
+        return applyingReadingFont(readingFont, to: rendered)
+    }
+
+    /// The HTML importer resolves CSS to system fonts. Swap every run for the reading font while
+    /// keeping the run's size (so `.star-ref` stays smaller) and its bold/italic traits.
+    static func applyingReadingFont(_ readingFont: ReadingFont, to text: NSAttributedString) -> NSAttributedString {
+        let result = NSMutableAttributedString(attributedString: text)
+        let fullRange = NSRange(location: 0, length: result.length)
+        result.enumerateAttribute(.font, in: fullRange) { value, range, _ in
+            guard let font = value as? UIFont else { return }
+            let traits = font.fontDescriptor.symbolicTraits
+            let replacement = readingFont.uiFont(
+                size: font.pointSize,
+                bold: traits.contains(.traitBold),
+                italic: traits.contains(.traitItalic)
+            )
+            result.addAttribute(.font, value: replacement, range: range)
+        }
+        return result
     }
 
     /// Expand hidden bkz stars: <sup><a data-query="topic">*</a></sup> → (bkz: topic)

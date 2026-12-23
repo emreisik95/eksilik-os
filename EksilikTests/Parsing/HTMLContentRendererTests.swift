@@ -10,7 +10,7 @@ final class HTMLContentRendererTests: XCTestCase {
             <sup><a data-query="ay">*</a></sup>
             """
         let rendered = try XCTUnwrap(HTMLContentRenderer.render(
-            html: html, fontSize: 15, fontName: "Helvetica", textColorHex: "#222222",
+            html: html, fontSize: 15, readingFont: .system, textColorHex: "#222222",
             linkColorHex: "#226622", spoilerBgHex: "#999999"
         ))
         XCTAssertTrue(rendered.string.contains("(bkz: yaz güneşi)"))
@@ -29,7 +29,7 @@ final class HTMLContentRendererTests: XCTestCase {
         let rendered = HTMLContentRenderer.render(
             html: "<div class=\"content\">\n ilk satır<br><br>son satır\n</div>",
             fontSize: 15,
-            fontName: "Helvetica",
+            readingFont: .system,
             textColorHex: "#000000",
             linkColorHex: "#000000",
             spoilerBgHex: "#FFFFFF"

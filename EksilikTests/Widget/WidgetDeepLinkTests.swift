@@ -23,7 +23,7 @@ final class WidgetDeepLinkTests: XCTestCase {
             (picker.identifier, Set(picker.cases.map(\.identifier)))
         })
         XCTAssertEqual(pickers["WidgetSource"], ["gundem", "bugun", "following", "debe", "caylaklar", "user"])
-        XCTAssertEqual(pickers["WidgetTheme"], ["dark", "light", "classic", "twitter", "oled"])
+        XCTAssertEqual(pickers["WidgetTheme"], ["app", "dark", "light", "classic", "twitter", "oled"])
     }
 
     private func installedWidget() throws -> Bundle {
@@ -50,6 +50,26 @@ final class WidgetDeepLinkTests: XCTestCase {
 
             XCTAssertEqual(router.consumeRoute(), route)
         }
+    }
+
+    func testReadingListLinksOpenTheLibraryOrOneSavedTopic() throws {
+        for (link, route) in [
+            ("eksilik://offline", Route.offlineLibrary),
+            ("eksilik://offline/00000000000000af", .offlineTopic(id: "00000000000000af", title: "")),
+            ("eksilik://offline/../baska", nil),
+            ("eksilik://offline/ab/cd", nil),
+        ] {
+            let router = DeepLinkRouter()
+            router.handle(try XCTUnwrap(URL(string: link)))
+            XCTAssertEqual(router.consumeRoute(), route, link)
+        }
+    }
+
+    func testFeedButtonsRunInsideTheAppAndReachTheRootView() async throws {
+        _ = QuickActionCenter.shared.consume()
+        _ = try await OpenFeedIntent(source: "debe").perform()
+        XCTAssertEqual(QuickActionCenter.shared.consume()?.absoluteString, "eksilik://feed?source=debe")
+        XCTAssertTrue(OpenFeedIntent.openAppWhenRun)
     }
 
     func testUnknownQuickAccessSourceIsIgnored() throws {

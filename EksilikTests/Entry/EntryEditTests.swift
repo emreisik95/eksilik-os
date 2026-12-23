@@ -59,6 +59,30 @@ final class EntryEditTests: XCTestCase {
         XCTAssertEqual(users, EntryUsers(nicks: ["ay", "gün ışığı"], note: "3 çaylak"))
     }
 
+    func testRookiesWhoFavouritedAreFetchedWhenTheListPointsToThem() async throws {
+        let list = """
+            <ul><li><a href="/biri/ay">@ay</a></li>
+            <li class="separated"><a href="#" id="show-caylak-favs-link">2 çaylak</a></li></ul>
+            """
+        let complete = SiteFixture([
+            "/entry/favorileyenler?entryId=42": list,
+            "/entry/caylakfavorites?entryId=42": """
+                <ul><li><a href="/biri/su">@su</a></li><li><a href="/biri/tuz">@tuz</a></li></ul>
+                """,
+        ])
+        let users = try await EntryService(client: client(for: complete)).fetchUsers(.favorites, entryID: "42")
+        XCTAssertEqual(users.nicks, ["ay"])
+        XCTAssertEqual(users.rookies, ["su", "tuz"])
+        XCTAssertNil(users.note)
+        XCTAssertEqual(users.matching("SU").rookies, ["su"])
+        XCTAssertTrue(users.matching("yok").isEmpty)
+
+        let partial = SiteFixture(["/entry/favorileyenler?entryId=42": list])
+        let named = try await EntryService(client: client(for: partial)).fetchUsers(.favorites, entryID: "42")
+        XCTAssertEqual(named.nicks, ["ay"])
+        XCTAssertEqual(named.note, "2 çaylak", "Their number stays when the names cannot be loaded")
+    }
+
     func testEditStartsFromTheWrittenTextAndSendsTheWholeForm() async throws {
         let site = SiteFixture(["/entry/duzelt/42": Self.form])
         let drafts = EntryDraftStore(defaults: try temporaryDefaults())

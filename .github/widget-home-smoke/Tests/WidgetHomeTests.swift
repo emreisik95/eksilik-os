@@ -19,7 +19,7 @@ final class WidgetHomeTests: XCTestCase {
         }
         defer { server.stop() }
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
-        app.launchArguments = ["-isLoggedIn", "NO", "-homeNavigationStyle", "classicBottom"]
+        app.launchArguments = ["-onboardingState", "done", "-isLoggedIn", "NO", "-homeNavigationStyle", "classicBottom"]
         app.launch()
         let agenda = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", server.title)).firstMatch
         XCTAssertTrue(agenda.waitForExistence(timeout: 15), app.debugDescription)

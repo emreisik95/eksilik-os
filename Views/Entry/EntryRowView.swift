@@ -52,6 +52,9 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
 
     private var canVote: Bool { session.isLoggedIn && !isOwnEntry }
 
+    /// The site lists who favourited an entry only to signed-in visitors.
+    private var opensFavoriters: Bool { session.isLoggedIn && entry.favoriteCount > 0 }
+
     private var style: EntryLayoutStyle {
         EntryRowRenderingPolicy.style(
             preferred: preferences.entryLayoutStyle,
@@ -101,7 +104,7 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
                             pendingRoute = .entryUsers(.likes, entryID: entry.id)
                         }
                     }
-                    if session.isLoggedIn && entry.favoriteCount > 0 {
+                    if opensFavoriters {
                         Button(EntryUsers.Kind.favorites.title) {
                             pendingRoute = .entryUsers(.favorites, entryID: entry.id)
                         }
@@ -329,19 +332,48 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private var dropFavoriteButton: some View {
-        Button(action: onFavorite) {
-            HStack(spacing: scaled(4)) {
-                Image(systemName: entry.isFavorited ? "drop.fill" : "drop")
-                Text("\(entry.favoriteCount)")
+        favoriteControl {
+            Image(systemName: entry.isFavorited ? "drop.fill" : "drop")
+        } count: {
+            Text("\(entry.favoriteCount)")
+        }
+        .font(.subheadline)
+        .foregroundColor(entry.isFavorited ? themeManager.current.accentColor : actionButtonColor)
+    }
+
+    /// The icon favourites the entry; the number next to it opens who did.
+    private func favoriteControl<Icon: View, Count: View>(
+        minHeight: CGFloat? = nil,
+        @ViewBuilder icon: () -> Icon,
+        @ViewBuilder count: () -> Count
+    ) -> some View {
+        let height = minHeight ?? minimumActionTarget
+        return HStack(spacing: 0) {
+            Button(action: onFavorite) {
+                HStack(spacing: scaled(4)) {
+                    icon()
+                    if !opensFavoriters { count() }
+                }
+                .frame(minWidth: minimumActionTarget, minHeight: height)
+                .contentShape(Rectangle())
             }
-            .font(.subheadline)
-            .foregroundColor(entry.isFavorited ? themeManager.current.accentColor : actionButtonColor)
-            .frame(minWidth: minimumActionTarget, minHeight: minimumActionTarget)
-            .contentShape(Rectangle())
+            .accessibilityLabel(entry.isFavorited ? "favoriden çıkar" : "favoriye ekle")
+            .accessibilityValue("\(entry.favoriteCount) favori")
+
+            if opensFavoriters {
+                Button {
+                    onNavigate(.entryUsers(.favorites, entryID: entry.id))
+                } label: {
+                    count()
+                        .lineLimit(1)
+                        .frame(minWidth: scaled(30), minHeight: height, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("\(entry.favoriteCount) favori")
+                .accessibilityHint("favorileyenleri açar")
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(entry.isFavorited ? "favoriden çıkar" : "favoriye ekle")
-        .accessibilityValue("\(entry.favoriteCount) favori")
     }
 
     @ViewBuilder
@@ -848,17 +880,13 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
     }
 
     private var favoriteIconButton: some View {
-        Button(action: onFavorite) {
-            HStack(spacing: scaled(4)) {
-                Image(systemName: entry.isFavorited ? "star.fill" : "star")
-                Text("\(entry.favoriteCount)")
-            }
-            .font(.caption)
-            .foregroundColor(entry.isFavorited ? .yellow : actionButtonColor)
+        favoriteControl {
+            Image(systemName: entry.isFavorited ? "star.fill" : "star")
+        } count: {
+            Text("\(entry.favoriteCount)")
         }
-        .buttonStyle(.plain)
-        .frame(minWidth: minimumActionTarget, minHeight: minimumActionTarget)
-        .accessibilityLabel(entry.isFavorited ? "favoriden çıkar" : "favoriye ekle")
+        .font(.caption)
+        .foregroundColor(entry.isFavorited ? .yellow : actionButtonColor)
     }
 
     private var shareButton: some View {
@@ -947,12 +975,12 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
 
     private var redditActionBar: some View {
         HStack(spacing: scaled(12)) {
-            Button(action: onFavorite) {
-                Label("\(entry.favoriteCount)", systemImage: entry.isFavorited ? "star.fill" : "star")
-                    .foregroundColor(entry.isFavorited ? .yellow : actionButtonColor)
+            favoriteControl {
+                Image(systemName: entry.isFavorited ? "star.fill" : "star")
+            } count: {
+                Text("\(entry.favoriteCount)")
             }
-            .buttonStyle(.plain)
-            .frame(minHeight: minimumActionTarget)
+            .foregroundColor(entry.isFavorited ? .yellow : actionButtonColor)
 
             Button {
                 shareItems([entry.shareURL])
@@ -971,12 +999,12 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
 
     private var terminalActionBar: some View {
         HStack(spacing: scaled(6)) {
-            Button(action: onFavorite) {
-                Text("[★ \(entry.favoriteCount)]")
-                    .foregroundColor(entry.isFavorited ? .yellow : actionButtonColor)
+            favoriteControl {
+                Text("[★]")
+            } count: {
+                Text("[\(entry.favoriteCount)]")
             }
-            .buttonStyle(.plain)
-            .frame(minHeight: minimumActionTarget)
+            .foregroundColor(entry.isFavorited ? .yellow : actionButtonColor)
 
             if canVote {
                 Button(entry.likeCount > 0 ? "[↑ \(entry.likeCount)]" : "[↑]", action: onUpvote)
@@ -1009,17 +1037,14 @@ struct EntryRowView: View { // swiftlint:disable:this type_body_length
 
     private var actionBar: some View {
         HStack(spacing: presentation.actionStyle == .standard ? 0 : scaled(4)) {
-            Button(action: onFavorite) {
-                HStack(spacing: scaled(5)) {
-                    Image(systemName: entry.isFavorited ? "star.fill" : "star")
-                        .font(.system(size: actionIconSize))
-                    Text("\(entry.favoriteCount)")
-                        .font(.subheadline)
-                }
-                .foregroundColor(entry.isFavorited ? .yellow : actionButtonColor)
+            favoriteControl(minHeight: actionHeight) {
+                Image(systemName: entry.isFavorited ? "star.fill" : "star")
+                    .font(.system(size: actionIconSize))
+            } count: {
+                Text("\(entry.favoriteCount)")
+                    .font(.subheadline)
             }
-            .buttonStyle(.plain)
-            .frame(minWidth: max(52, minimumActionTarget), minHeight: actionHeight)
+            .foregroundColor(entry.isFavorited ? .yellow : actionButtonColor)
 
             if canVote {
                 Button(action: onUpvote) {
@@ -1158,7 +1183,7 @@ extension String {
 @MainActor
 struct EntryScreenshotRenderer {
     let entry: Entry
-    let theme: AppTheme
+    let theme: ThemePalette
 
     func render() -> UIImage? {
         let width: CGFloat = 375

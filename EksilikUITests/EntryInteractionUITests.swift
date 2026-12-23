@@ -8,6 +8,7 @@ final class EntryInteractionUITests: XCTestCase {
         let baseURL = try server.start()
         app.launchEnvironment["EKSI_BASE_URL"] = baseURL
         app.launchArguments = [
+            "-onboardingState", "done",
             "-hasSeenEntryFilterSwipeOnboardingV2", "YES",
             "-isLoggedIn", editorEnabled ? "YES" : "NO",
             "-username", "fixture",
@@ -84,7 +85,10 @@ final class EntryInteractionUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
-        app.launchArguments = ["-entryLayoutStyle", "classic", "-hasSeenEntryFilterSwipeOnboardingV2", "YES"]
+        app.launchArguments = [
+            "-onboardingState", "done",
+            "-entryLayoutStyle", "classic", "-hasSeenEntryFilterSwipeOnboardingV2", "YES",
+        ]
         app.launch()
         let wide = app.windows.firstMatch.frame.width >= 700
         if wide { XCUIDevice.shared.orientation = .landscapeLeft }

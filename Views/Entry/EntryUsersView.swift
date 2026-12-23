@@ -8,14 +8,16 @@ struct EntryUsersView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @State private var users: EntryUsers?
     @State private var error: String?
+    @State private var query = ""
 
     var body: some View {
         Group {
             if let users {
-                if users.nicks.isEmpty && users.note == nil {
+                if users.isEmpty {
                     EmptyStateView(message: "henüz kimse yok")
                 } else {
-                    list(users)
+                    list(users.matching(query))
+                        .searchable(text: $query, prompt: "yazar ara")
                 }
             } else if let error {
                 ErrorView(message: error) {
@@ -34,14 +36,8 @@ struct EntryUsersView: View {
 
     private func list(_ users: EntryUsers) -> some View {
         List {
-            ForEach(users.nicks, id: \.self) { nick in
-                NavigationLink(value: Route.profile(username: nick)) {
-                    Text(nick)
-                        .foregroundColor(themeManager.current.labelColor)
-                        .frame(minHeight: 36)
-                }
-                .listRowBackground(themeManager.current.backgroundColor)
-            }
+            section("yazarlar", users.nicks)
+            section("çaylaklar", users.rookies)
             if let note = users.note {
                 Text(note)
                     .font(.footnote)
@@ -52,6 +48,26 @@ struct EntryUsersView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .refreshable { await load() }
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, _ nicks: [String]) -> some View {
+        if !nicks.isEmpty {
+            Section {
+                ForEach(nicks, id: \.self) { nick in
+                    NavigationLink(value: Route.profile(username: nick)) {
+                        Text(nick)
+                            .foregroundColor(themeManager.current.labelColor)
+                            .frame(minHeight: 36)
+                    }
+                    .listRowBackground(themeManager.current.backgroundColor)
+                }
+            } header: {
+                Text("\(title) · \(nicks.count)")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(themeManager.current.accentColor)
+            }
+        }
     }
 
     private func load() async {

@@ -9,7 +9,7 @@ final class HomeNavigationUITests: XCTestCase {
         continueAfterFailure = false
         let server = try TopicFixtureServer()
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
-        app.launchArguments = ["-isLoggedIn", "NO"]
+        app.launchArguments = ["-onboardingState", "done", "-isLoggedIn", "NO"]
         addTeardownBlock { server.stop() }
         app.launch()
         let settings = app.tabBars.buttons.matching(identifier: "ayarlar").firstMatch

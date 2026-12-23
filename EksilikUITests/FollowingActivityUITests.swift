@@ -23,7 +23,10 @@ final class FollowingActivityUITests: XCTestCase {
         }
         let app = XCUIApplication()
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
-        app.launchArguments = ["-isLoggedIn", "YES", "-username", "atlas", "-homeNavigationStyle", "menuLauncher"]
+        app.launchArguments = [
+            "-onboardingState", "done",
+            "-isLoggedIn", "YES", "-username", "atlas", "-homeNavigationStyle", "menuLauncher",
+        ]
         addTeardownBlock { server.stop() }
         app.launch()
         if #available(iOS 16.4, *) {

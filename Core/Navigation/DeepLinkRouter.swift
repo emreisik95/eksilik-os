@@ -44,9 +44,18 @@ final class DeepLinkRouter: ObservableObject {
             return onlyPathComponent(of: url).map { .profile(username: $0) }
         case "messages":
             return .messageList
+        case "offline":
+            return offlineRoute(for: url)
         default:
             return nil
         }
+    }
+
+    private static func offlineRoute(for url: URL) -> Route? {
+        guard url.pathComponents.count > 1 else { return .offlineLibrary }
+        guard let id = onlyPathComponent(of: url), id.allSatisfy(\.isHexDigit) else { return nil }
+        let saved = WidgetSharedState.shared.readingList.first { $0.id == id }
+        return .offlineTopic(id: id, title: saved?.title ?? "")
     }
 
     private static func query(_ name: String, in url: URL) -> String? {

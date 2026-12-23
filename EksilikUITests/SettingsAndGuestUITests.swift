@@ -9,7 +9,7 @@ final class SettingsAndGuestUITests: XCTestCase {
         let server = try TopicFixtureServer()
         addTeardownBlock { server.stop() }
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
-        app.launchArguments = ["-homeNavigationStyle", "classicBottom"]
+        app.launchArguments = ["-onboardingState", "done", "-homeNavigationStyle", "classicBottom"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons.matching(identifier: "ayarlar").firstMatch.waitForExistence(timeout: 20))
     }

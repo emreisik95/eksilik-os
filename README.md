@@ -16,19 +16,20 @@ Reklamsız, açık kaynak ekşi sözlük iOS istemcisi.
 - **Gelişmiş filtreleme** — tam eşleşme, içeren, regex ile başlık engelleme
 - **Entry filtreleri** — bugün, şükela (zamanlı), ekşi şeyler, linkler, görseller, çaylaklar, başlıkta arama
 - **Filtre güvenli sayfalama** — bugün/şükela/yazar/arama kapsamı sayfa değiştirirken korunur
-- **Görsel galeri** — önbellekli ön yükleme, tam ekran görüntüleme, kaydırma ve yakınlaştırma
+- **Görsel galeri** — önbellekli ön yükleme, tam ekran görüntüleme, kaydırma, yakınlaştırma ve aşağı çekerek kapatma
 - **Çevrimdışı okuma** — normal veya şükela içerikten ilk 5, ilk 10 ya da tüm sayfaları arka planda indirme
 - **Paylaşım** — başlık, entry ve profil bağlantısını paylaşma ya da kopyalama
 - **Yazar ilişkileri** — takip, sessize alma, başlıklarını engelleme, engelleme ve listelerini yönetme
 - **Detaylı arama** — kelime, yazar, tarih aralığı, şükela ve favori süzgeçleri
 - **Kanal listesi** — arama sayfasında kanallar ve takip etme
 - **Entry aksiyonları** — paylaş, mesaj gönder, modlog, yazar engelle, kendi entry'ni düzeltme ve silme
-- **Şükela sayıları** — her entry'de şükela sayısı, kendi entry'lerinde şükelalayanlar listesi
+- **Şükela sayıları** — her entry'de şükela sayısı, favorileyenler, kendi entry'lerinde şükelalayanlar listesi
 - **İstatistikler** — sitenin en beğenilenler ve yazar listeleri, arama sayfasından
 - **Olay ve mesaj bildirimleri** — sekmede işaret, isteğe bağlı bildirim; sunucu yok, zamanı iOS belirler
 - **Alternatif ikonlar** — varsayılan, açık, klasik
 - **Cookie kalıcılığı** — oturum yeniden başlatmalarda korunur
-- **Widget** — ana ekranda gündem başlıkları (küçük/orta/büyük)
+- **9 widget** — gündem, sekmeler, debe, tarihte bugün, rastgele, nabız, okuma listesi ve kilit ekranı; iOS 17+ üzerinde etkileşimli
+- **İlk kurulum** — önceki uygulamana göre görünüm, yazı ve kaydırma ayarı
 - **Reklam yok, analitik yok, takip yok**
 
 ## Kurulum / Setup

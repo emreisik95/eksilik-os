@@ -32,6 +32,8 @@ struct QuickAccessView: View {
         (title: "bugün", symbol: "calendar", source: "bugun"),
     ]
 
+    @Environment(\.widgetFamily) private var family
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("ek$ilik")
@@ -40,16 +42,16 @@ struct QuickAccessView: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 ForEach(Self.shortcuts, id: \.source) { shortcut in
-                    Link(destination: Self.deepLink(source: shortcut.source)) {
-                        VStack(spacing: 4) {
-                            Image(systemName: shortcut.symbol)
-                                .font(.headline)
-                            Text(shortcut.title)
-                                .font(.caption2.bold())
+                    // The small widget ignores links, but not buttons.
+                    if family == .systemSmall {
+                        Button(intent: OpenFeedIntent(source: shortcut.source)) {
+                            label(title: shortcut.title, symbol: shortcut.symbol)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 42)
-                        .foregroundStyle(.white)
-                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                        .buttonStyle(.plain)
+                    } else {
+                        Link(destination: Self.deepLink(source: shortcut.source)) {
+                            label(title: shortcut.title, symbol: shortcut.symbol)
+                        }
                     }
                 }
             }
@@ -58,13 +60,19 @@ struct QuickAccessView: View {
         .containerBackground(Color(red: 29 / 255, green: 29 / 255, blue: 29 / 255), for: .widget)
     }
 
-    static func deepLink(source: String) -> URL {
-        var components = URLComponents()
-        components.scheme = "eksilik"
-        components.host = "feed"
-        components.queryItems = [URLQueryItem(name: "source", value: source)]
-        return components.url ?? URL(fileURLWithPath: "/")
+    private func label(title: String, symbol: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.headline)
+            Text(title)
+                .font(.caption2.bold())
+        }
+        .frame(maxWidth: .infinity, minHeight: 42)
+        .foregroundStyle(.white)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
     }
+
+    static func deepLink(source: String) -> URL { WidgetLink.feed(source) }
 }
 
 struct EksilikQuickAccessWidget: Widget {

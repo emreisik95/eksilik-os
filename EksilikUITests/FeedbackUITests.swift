@@ -5,7 +5,7 @@ final class FeedbackUITests: XCTestCase {
     func testGuestCanEditFeedbackAndReturnToTheUnsentDraft() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-isLoggedIn", "NO"]
+        app.launchArguments = ["-onboardingState", "done", "-isLoggedIn", "NO"]
         app.launchEnvironment["EKSI_BASE_URL"] = "http://127.0.0.1:1"
         app.launch()
         defer { app.terminate() }

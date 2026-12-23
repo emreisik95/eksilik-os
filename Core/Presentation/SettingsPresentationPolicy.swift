@@ -39,6 +39,7 @@ enum SettingsItem: String, Identifiable, Hashable, Sendable {
     case theme
     case entryLayout
     case fontSize
+    case readingFont
     case filterStyle
     case appIcon
     case homeNavigation
@@ -72,7 +73,7 @@ enum SettingsPresentationPolicy {
         [
             SettingsSectionDescriptor(
                 kind: .appearance,
-                items: [.experience, .theme, .entryLayout, .fontSize, .filterStyle, .appIcon]
+                items: [.experience, .theme, .entryLayout, .fontSize, .readingFont, .filterStyle, .appIcon]
             ),
             SettingsSectionDescriptor(
                 kind: .home,

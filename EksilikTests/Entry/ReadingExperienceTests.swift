@@ -264,23 +264,22 @@ final class ExperiencePresetTests: XCTestCase {
     }
 
     func testPresetAppliesEverySettingAndUndoRestoresThem() {
-        let themeKey = "selectedTheme"
-        let savedTheme = UserDefaults.standard.object(forKey: themeKey)
-        defer { UserDefaults.standard.set(savedTheme, forKey: themeKey) }
         let experience = ReadingExperienceStore(defaults: defaults)
         let controller = ExperienceSetupController(
             preferences: UserPreferences(defaults: defaults),
-            themeManager: ThemeManager(),
+            themeManager: ThemeManager(defaults: defaults),
             experience: experience
         )
-        // A theme this version does not know must survive a round trip.
-        controller.themeManager.selectedThemeRaw = 999
+        // A theme the user made must survive a round trip.
+        let custom = controller.themeManager.makeDraft(from: .coffee)
+        controller.themeManager.saveCustomTheme(custom)
+        controller.themeManager.select(.custom(custom.id))
         let before = controller.current
 
         controller.apply(.sukela)
 
         XCTAssertTrue(controller.isActive(.sukela))
-        XCTAssertEqual(controller.themeManager.current, .light)
+        XCTAssertTrue(controller.themeManager.isSelected(.builtIn(.light)))
         XCTAssertEqual(ReadingExperienceStore(defaults: defaults).swipes, .collapsing)
         XCTAssertEqual(ReadingExperienceStore(defaults: defaults).topicListStyle, .striped)
         XCTAssertEqual(Array(controller.preferences.homeTabOrder.prefix(3)), ["popular", "today", "debe"])
@@ -290,16 +289,14 @@ final class ExperiencePresetTests: XCTestCase {
         controller.undo()
 
         XCTAssertEqual(controller.current, before)
+        XCTAssertTrue(controller.themeManager.isSelected(.custom(custom.id)))
         XCTAssertNil(ReadingExperienceStore(defaults: defaults).previousSetup)
     }
 
     func testClientPresetsAreDistinctAndActiveOnlyForThemselves() {
-        let themeKey = "selectedTheme"
-        let savedTheme = UserDefaults.standard.object(forKey: themeKey)
-        defer { UserDefaults.standard.set(savedTheme, forKey: themeKey) }
         let controller = ExperienceSetupController(
             preferences: UserPreferences(defaults: defaults),
-            themeManager: ThemeManager(),
+            themeManager: ThemeManager(defaults: defaults),
             experience: ReadingExperienceStore(defaults: defaults)
         )
         let clients: [ExperiencePreset] = [.eksiApp, .sukela, .eksiDeck]

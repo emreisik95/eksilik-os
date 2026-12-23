@@ -9,6 +9,7 @@ final class OfflineReadingUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
         app.launchArguments = [
+            "-onboardingState", "done",
             "-hasSeenEntryFilterSwipeOnboardingV2", "YES",
             "-hasSeenOfflineReadSwipeOnboarding", "YES",
             "-entryLayoutStyle", "classic",

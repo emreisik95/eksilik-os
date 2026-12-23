@@ -40,6 +40,8 @@ let package = Package(
                 "Core/Storage/ReadingExperienceStore.swift",
                 "Core/Storage/UserPreferences.swift",
                 "Core/Theme",
+                "Core/Widget/OpenFeedIntent.swift",
+                "Core/Widget/WidgetSharedState.swift",
                 "EksilikApp-Info.plist",
                 "EksilikApp.entitlements",
                 "EksilikTests",

@@ -5,15 +5,15 @@ import XCTest
 final class WidgetTimelineTests: XCTestCase {
     private let clock = Date(timeIntervalSince1970: 1_800_000_000)
     private var store: WidgetSnapshotStore!
-    private var suite: String!
+    private var fixture: WidgetFixture!
 
     override func setUpWithError() throws {
-        suite = "WidgetTimelineTests.\(UUID().uuidString)"
-        store = WidgetSnapshotStore(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        fixture = try WidgetFixture()
+        store = fixture.services.snapshots
     }
 
     override func tearDown() {
-        UserDefaults.standard.removePersistentDomain(forName: suite)
+        fixture.remove()
     }
 
     private func intent(_ source: WidgetSource, username: String? = nil) -> EksilikWidgetIntent {
@@ -27,7 +27,7 @@ final class WidgetTimelineTests: XCTestCase {
     private func provider(
         _ load: @escaping (URLRequest) async throws -> (Data, URLResponse)
     ) -> TopicsProvider {
-        TopicsProvider(store: store, now: { self.clock }, load: load)
+        TopicsProvider(services: fixture.services(at: clock, load: load))
     }
 
     private func response(_ request: URLRequest, html: String, status: Int = 200) throws -> (
@@ -65,7 +65,7 @@ final class WidgetTimelineTests: XCTestCase {
             XCTAssertEqual(current.topics.count, 20)
             XCTAssertEqual(current.topics.first?.metadata, "1")
             let saved = try XCTUnwrap(store.load(source: cache))
-            XCTAssertEqual(saved.items, Array(current.topics.prefix(15)))
+            XCTAssertEqual(saved.items, current.topics)
             XCTAssertEqual(saved.updatedAt, clock)
             let offline = provider { _ in throw URLError(.notConnectedToInternet) }
             let result = await offline.timeline(for: intent(source))
@@ -83,7 +83,7 @@ final class WidgetTimelineTests: XCTestCase {
         for items in [[], [item]] {
             store.save(WidgetFeedSnapshot(source: .following, items: items, updatedAt: clock))
             let preview = await reader.snapshot(for: intent(.following), isPreview: true)
-            XCTAssertEqual(preview.topics.first?.title, "yükleniyor...")
+            XCTAssertEqual(preview.topics, WidgetSample.topics)
             XCTAssertNil(preview.username)
             let entry = await reader.snapshot(for: intent(.following), isPreview: false)
             XCTAssertEqual(
@@ -96,7 +96,8 @@ final class WidgetTimelineTests: XCTestCase {
 
     func testUnusableResponsesPreserveLastGoodPublicSnapshot() async throws {
         let item = WidgetFeedItem(title: "son kayıt", subtitle: nil, metadata: nil, link: "/kayit--1")
-        store.save(.init(source: .popular, items: [item], updatedAt: clock))
+        let old = clock.addingTimeInterval(-WidgetServices.freshness)
+        store.save(.init(source: .popular, items: [item], updatedAt: old))
         for payload in ["httpError", "invalidUtf8", "empty", "nonHTTP"] {
             let reader = provider { request in
                 switch payload {
@@ -145,7 +146,7 @@ final class WidgetTimelineTests: XCTestCase {
         XCTAssertNil(store.load(source: .popular))
     }
 
-    func testUserTimelineEncodesOnePathComponentScopesQuickIndexAndNeverCachesUserContent() async {
+    func testUserTimelineEncodesOnePathComponentScopesQuickIndexAndSkipsSharedSnapshots() async throws {
         let invalid = provider { _ in
             XCTFail("No username")
             throw URLError(.badURL)
@@ -155,7 +156,10 @@ final class WidgetTimelineTests: XCTestCase {
             XCTAssertEqual(entry.topics.first?.title, "kullanıcı adı giriniz")
         }
         for quickIndex in [false, true] {
-            let reader = provider { request in
+            // Each page shape needs its own cache; a shared one would answer the second request.
+            let fixture = try WidgetFixture()
+            defer { fixture.remove() }
+            let reader = TopicsProvider(services: fixture.services(at: clock) { request in
                 let url = try XCTUnwrap(request.url)
                 XCTAssertTrue(url.absoluteString.hasSuffix("/biri/%C3%A7ay%2Fkahve%20%3F"))
                 XCTAssertNil(url.query)
@@ -163,12 +167,12 @@ final class WidgetTimelineTests: XCTestCase {
                     quickIndex
                     ? "<a href='/not--1'>ignore</a><div id='QUICK-INDEX'>" + self.topicList : self.topicList
                 return try self.response(request, html: html)
-            }
+            })
             let entry = await reader.snapshot(
                 for: intent(.user, username: " çay/kahve ? "), isPreview: false)
             XCTAssertEqual(entry.topics.count, quickIndex ? 10 : 20)
             XCTAssertEqual(entry.topics.first?.link, "/baslik--1")
-            XCTAssertNil(store.load(source: .user))
+            XCTAssertNil(fixture.services.snapshots.load(source: .user))
         }
     }
 }

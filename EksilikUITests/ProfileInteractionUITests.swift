@@ -48,7 +48,10 @@ final class ProfileInteractionUITests: XCTestCase {
         let app = XCUIApplication()
         let localURL = try server.start()
         app.launchEnvironment["EKSI_BASE_URL"] = localURL
-        app.launchArguments = ["-homeNavigationStyle", "classicBottom", "-isLoggedIn", "YES", "-username", "atlas"]
+        app.launchArguments = [
+            "-onboardingState", "done",
+            "-homeNavigationStyle", "classicBottom", "-isLoggedIn", "YES", "-username", "atlas",
+        ]
         addTeardownBlock { @MainActor in
             app.terminate()
             server.stop()

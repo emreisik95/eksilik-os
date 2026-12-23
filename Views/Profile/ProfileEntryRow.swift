@@ -75,12 +75,26 @@ struct ProfileEntryRow: View {
             } label: {
                 HStack(spacing: 3) {
                     Image(systemName: entry.isFavorited ? "star.fill" : "star")
-                    Text("\(entry.favoriteCount)")
-                        .font(.caption2)
+                    if !opensFavoriters { favoriteCount }
                 }
                 .foregroundColor(entry.isFavorited ? .yellow : .gray)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(entry.isFavorited ? "favoriden çıkar" : "favoriye ekle")
+            .accessibilityValue("\(entry.favoriteCount) favori")
+
+            if opensFavoriters {
+                Button { onOpen(.entryUsers(.favorites, entryID: entry.id)) } label: {
+                    favoriteCount
+                        .foregroundColor(entry.isFavorited ? .yellow : .gray)
+                        .frame(minWidth: 30, minHeight: 30, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, -14)
+                .accessibilityLabel("\(entry.favoriteCount) favori")
+                .accessibilityHint("favorileyenleri açar")
+            }
 
             // Vote buttons (only for other users' entries)
             if session.isLoggedIn && entry.author != session.username {
@@ -138,6 +152,12 @@ struct ProfileEntryRow: View {
 
             Spacer()
         }
+    }
+
+    private var opensFavoriters: Bool { session.isLoggedIn && entry.favoriteCount > 0 }
+
+    private var favoriteCount: some View {
+        Text("\(entry.favoriteCount)").font(.caption2)
     }
 
     @ViewBuilder

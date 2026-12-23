@@ -10,6 +10,8 @@ struct ExperienceSetup: Codable, Equatable {
     /// Missing from setups saved before these two became part of a preset.
     var topicList: TopicListStyle?
     var homeTabOrder: [String]?
+    /// Set while a user-made theme is active; `themeRawValue` is then its fallback.
+    var customThemeID: UUID?
 }
 
 /// Ready-made setups for people arriving from another Ekşi Sözlük client.
@@ -95,6 +97,7 @@ private extension ExperienceSetup {
         self.layout = layout
         self.navigation = navigation
         themeRawValue = theme.rawValue
+        customThemeID = nil
         self.swipes = swipes
         self.topicList = topicList
         continuousScrolling = false
@@ -114,15 +117,26 @@ struct ExperienceSetupController {
     let experience: ReadingExperienceStore
 
     var current: ExperienceSetup {
-        ExperienceSetup(
+        let theme = selectedTheme
+        return ExperienceSetup(
             layout: preferences.entryLayoutStyle,
             navigation: preferences.homeNavigationStyle,
-            themeRawValue: themeManager.selectedThemeRaw,
+            themeRawValue: theme.builtIn.rawValue,
             swipes: experience.swipes,
             continuousScrolling: experience.continuousScrolling,
             topicList: experience.topicListStyle,
-            homeTabOrder: HomeTabCatalog.normalizedOrder(preferences.homeTabOrder)
+            homeTabOrder: HomeTabCatalog.normalizedOrder(preferences.homeTabOrder),
+            customThemeID: theme.customID
         )
+    }
+
+    private var selectedTheme: (builtIn: AppTheme, customID: UUID?) {
+        switch themeManager.selection {
+        case .builtIn(let theme):
+            return (theme, nil)
+        case .custom(let id):
+            return (themeManager.customThemes.first { $0.id == id }?.baseTheme ?? .dark, id)
+        }
     }
 
     func isActive(_ preset: ExperiencePreset) -> Bool {
@@ -137,6 +151,14 @@ struct ExperienceSetupController {
         write(target)
     }
 
+    /// Starts from `baseline` rather than from what is on screen, so changing
+    /// the answer never mixes two presets. No preset restores the baseline.
+    func apply(_ preset: ExperiencePreset?, over baseline: ExperienceSetup, earlierUndo: ExperienceSetup?) {
+        let target = preset?.setup(keeping: baseline) ?? baseline
+        experience.previousSetup = target == baseline ? earlierUndo : baseline
+        write(target)
+    }
+
     func undo() {
         guard let previous = experience.previousSetup else { return }
         write(previous)
@@ -146,10 +168,11 @@ struct ExperienceSetupController {
     private func write(_ setup: ExperienceSetup) {
         preferences.entryLayoutStyle = setup.layout
         preferences.homeNavigationStyle = setup.navigation
-        // The raw value is restored untouched: it may name a theme this enum
-        // does not know, and falling back would lose the user's choice.
-        themeManager.selectedThemeRaw = setup.themeRawValue
-        themeManager.objectWillChange.send()
+        if let id = setup.customThemeID, themeManager.palette(for: .custom(id)) != nil {
+            themeManager.select(.custom(id))
+        } else {
+            themeManager.setTheme(AppTheme(rawValue: setup.themeRawValue) ?? .dark)
+        }
         experience.swipes = setup.swipes
         experience.continuousScrolling = setup.continuousScrolling
         if let topicList = setup.topicList {

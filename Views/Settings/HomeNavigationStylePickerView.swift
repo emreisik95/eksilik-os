@@ -114,7 +114,7 @@ struct HomeNavigationStylePickerView: View {
     }
 }
 
-private struct HomeNavigationPreview: View {
+struct HomeNavigationPreview: View {
     let style: HomeNavigationStyle
 
     @EnvironmentObject private var themeManager: ThemeManager

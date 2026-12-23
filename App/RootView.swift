@@ -6,12 +6,20 @@ struct RootView: View {
     @StateObject private var blockedStore = BlockedTopicStore()
     @StateObject private var preferences = UserPreferences()
     @StateObject private var deepLinkRouter = DeepLinkRouter()
+    @ObservedObject private var onboarding = OnboardingState.shared
     @State private var isReady = false
     @State private var didFail = false
 
     var body: some View {
         ZStack {
-            if isReady {
+            if isReady, onboarding.isPending {
+                OnboardingView {
+                    withAnimation { onboarding.finish() }
+                }
+                .transition(.opacity)
+            }
+
+            if isReady, !onboarding.isPending {
                 ContentView()
                     .transition(.opacity)
                     .overlay(alignment: .top) {
@@ -75,6 +83,7 @@ struct RootView: View {
         .environmentObject(preferences)
         .environmentObject(deepLinkRouter)
         .preferredColorScheme(themeManager.current.colorScheme)
+        .sharingWithWidgets(themeManager.current)
         .onOpenURL { deepLinkRouter.handle($0) }
         .onReceive(QuickActionCenter.shared.$pendingURL.receive(on: RunLoop.main)) { _ in
             if let url = QuickActionCenter.shared.consume() { deepLinkRouter.handle(url) }

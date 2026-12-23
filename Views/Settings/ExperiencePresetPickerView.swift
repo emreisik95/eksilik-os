@@ -4,6 +4,7 @@ struct ExperiencePresetPickerView: View {
     @EnvironmentObject private var preferences: UserPreferences
     @EnvironmentObject private var themeManager: ThemeManager
     @ObservedObject private var experience = ReadingExperienceStore.shared
+    @State private var asksAgain = false
 
     private var controller: ExperienceSetupController {
         ExperienceSetupController(
@@ -40,12 +41,31 @@ struct ExperiencePresetPickerView: View {
                 }
                 .listRowBackground(themeManager.current.cellPrimaryColor)
             }
+
+            Section {
+                Button {
+                    asksAgain = true
+                } label: {
+                    Label("adım adım kur", systemImage: "wand.and.stars")
+                        .settingsFont(baseSize: 17, weight: .medium)
+                        .foregroundColor(themeManager.current.accentColor)
+                }
+                .accessibilityIdentifier("experience.onboarding")
+            } footer: {
+                Text("İlk açılıştaki soruları yeniden sorar.")
+                    .settingsFont(baseSize: 12)
+                    .foregroundColor(themeManager.current.dateColor)
+            }
+            .listRowBackground(themeManager.current.cellPrimaryColor)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(themeManager.current.backgroundColor.ignoresSafeArea())
         .navigationTitle("alışık olduğun deneyim")
         .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $asksAgain) {
+            OnboardingView(skipTitle: "kapat") { asksAgain = false }
+        }
     }
 
     private func presetRow(_ preset: ExperiencePreset) -> some View {

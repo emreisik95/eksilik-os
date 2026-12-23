@@ -28,6 +28,29 @@ final class TopicScreenUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["3 / 3"].waitForExistence(timeout: 5))
     }
 
+    func testPullingAnImageDownClosesTheGallery() throws {
+        let app = try openTopic()
+        let first = app.buttons["görsel 1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15), app.debugDescription)
+        first.tap()
+        let counter = app.staticTexts["1 / 3"]
+        XCTAssertTrue(counter.waitForExistence(timeout: 8))
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+
+        let nearby = middle.withOffset(CGVector(dx: 0, dy: 60))
+        middle.press(forDuration: 0.05, thenDragTo: nearby, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertFalse(counter.waitForNonExistence(timeout: 2), "A short pull goes back")
+
+        middle.doubleTap()
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 260)))
+        XCTAssertFalse(counter.waitForNonExistence(timeout: 2), "A zoomed image is moved, not closed")
+        middle.doubleTap()
+
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 300)))
+        XCTAssertTrue(counter.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(first.isHittable, "The topic is back")
+    }
+
     func testAnImageLinkOpensAmongTheOtherImagesOfItsEntry() throws {
         let app = try openTopic()
         let link = app.links.matching(NSPredicate(format: "label BEGINSWITH %@", "ikinci görsel")).firstMatch
@@ -69,6 +92,7 @@ final class TopicScreenUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["EKSI_BASE_URL"] = address
         app.launchArguments = [
+            "-onboardingState", "done",
             "-hasSeenEntryFilterSwipeOnboardingV2", "YES", "-isLoggedIn", "NO",
             "-entryLayoutStyle", "classic", "-homeNavigationStyle", "classicBottom",
         ]

@@ -16,7 +16,7 @@ enum SessionPrivacyCleanup {
             },
             clearReadingHistory: { ReadingHistoryStore.shared.clear() },
             reloadWidgets: {
-                WidgetCenter.shared.reloadTimelines(ofKind: "EksilikWidget")
+                WidgetCenter.shared.reloadAllTimelines()
             }
         )
     }

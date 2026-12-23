@@ -171,6 +171,10 @@ func destinationView(for route: Route, onNavigate: @escaping @MainActor (Route) 
             MessageComposeView(recipient: recipient, subject: subject, threadID: threadID)
         case .login:
             LoginView()
+        case .offlineLibrary:
+            OfflineLibraryView()
+        case .offlineTopic(let id, let title):
+            OfflineTopicView(topicID: id, title: title)
         case .settings:
             SettingsView()
         case .webPage(let urlStr, let title):

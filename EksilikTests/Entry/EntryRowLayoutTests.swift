@@ -32,7 +32,7 @@ final class EntryRowLayoutTests: XCTestCase {
             favoriteCount: 0, isFavorited: false, voteState: .none, authorId: "7", imageURLs: []
         )
         for theme in [AppTheme.light, .dark] {
-            let image = try XCTUnwrap(EntryScreenshotRenderer(entry: entry, theme: theme).render())
+            let image = try XCTUnwrap(EntryScreenshotRenderer(entry: entry, theme: theme.palette).render())
             XCTAssertEqual(image.size.width, 375, accuracy: 1)
             let attachment = XCTAttachment(image: image)
             attachment.name = "Shared entry in " + theme.name

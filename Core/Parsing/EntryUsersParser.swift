@@ -11,7 +11,11 @@ enum EntryUsersParser {
             return !nick.isEmpty && seen.insert(nick).inserted ? nick : nil
         }
         let note = clean(doc.at_css("li.separated")?.text)
-        return EntryUsers(nicks: nicks, note: note.isEmpty ? nil : note)
+        return EntryUsers(
+            nicks: nicks,
+            note: note.isEmpty ? nil : note,
+            hasUnlistedRookies: doc.at_css("#show-caylak-favs-link") != nil
+        )
     }
 
     private static func clean(_ text: String?) -> String {

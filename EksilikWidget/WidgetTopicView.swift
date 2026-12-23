@@ -26,158 +26,99 @@ struct WidgetTopicView: View {
     func content(for family: WidgetFamily) -> some View {
         Group {
             switch family {
-            case .systemSmall:
-                smallView
-            case .systemMedium:
-                mediumView
-            case .systemLarge:
-                largeView
-            default:
-                mediumView
+            case .systemSmall: smallView
+            case .systemLarge: listView(limit: WidgetPresentationPolicy.topicLimit(for: .large))
+            default: listView(limit: WidgetPresentationPolicy.topicLimit(for: .medium))
             }
         }
         .privacySensitive(entry.isPrivacySensitive)
     }
 
+    /// Links are ignored in this family, so the whole widget opens the topic on it.
     private var smallView: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("ek$ilik")
-                    .font(.caption2.bold())
-                    .foregroundColor(theme.accentColor)
-                Spacer()
-            }
-
-            ForEach(
-                Array(entry.topics.prefix(WidgetPresentationPolicy.topicLimit(for: .small)))
-            ) { topic in
-                Link(destination: deepLink(for: topic)) {
-                    Text(topic.title)
-                        .font(.caption)
-                        .lineLimit(WidgetPresentationPolicy.titleLineLimit(for: .small))
-                        .minimumScaleFactor(0.72)
-                        .allowsTightening(true)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .foregroundColor(theme.textColor)
+        let topic = entry.topics.dropFirst(entry.offset).first
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(sourceLabel)
+                .font(.footnote.bold())
+                .foregroundStyle(theme.accentColor)
+                .lineLimit(1)
+                .widgetAccentable()
+            Text(topic?.title ?? "")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(WidgetPresentationPolicy.titleLineLimit(for: .small))
+                .minimumScaleFactor(0.72)
+                .allowsTightening(true)
+                .foregroundStyle(entry.message == nil ? theme.textColor : theme.mutedColor)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .id(topic?.id)
+                .transition(.push(from: .trailing))
+                .invalidatableContent()
+            if entry.message == nil {
+                HStack(spacing: 6) {
+                    Text(topic?.metadata ?? "")
+                        .font(.caption2.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(theme.mutedColor)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    pager(step: 1)
                 }
+            } else if entry.source != .following {
+                refreshButton
             }
-
-            Spacer(minLength: 0)
         }
-        .padding(12)
-        .containerBackground(theme.bgColor, for: .widget)
+        .widgetSurface(theme)
+        .widgetURL(topic.map(deepLink))
     }
 
-    private var mediumView: some View {
+    private func listView(limit: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("ek$ilik")
-                    .font(.caption.bold())
-                    .foregroundColor(theme.accentColor)
-                Spacer()
-                Text(sourceLabel)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
+            WidgetHeader(title: sourceLabel, theme: theme, detail: range(step: limit)) {
+                if entry.source != .following { refreshButton }
+                if entry.message == nil { pager(step: limit) }
             }
-
-            ForEach(
-                Array(entry.topics.prefix(WidgetPresentationPolicy.topicLimit(for: .medium)))
-            ) { topic in
-                Link(destination: deepLink(for: topic)) {
-                    HStack {
-                        Text(topic.title)
-                            .font(.caption)
-                            .lineLimit(WidgetPresentationPolicy.titleLineLimit(for: .medium))
-                            .foregroundColor(theme.textColor)
-                        Spacer()
-                        if let metadata = topic.metadata, !metadata.isEmpty {
-                            Text(metadata)
-                                .font(.caption2)
-                                .foregroundColor(theme.accentColor)
-                        }
-                    }
-                }
-                Divider()
+            if let message = entry.message {
+                Link(destination: feedDeepLink) { WidgetMessage(text: message, theme: theme) }
+            } else {
+                WidgetTopicRows(
+                    items: Array(entry.topics.dropFirst(entry.offset).prefix(limit)),
+                    rowCount: limit, fallback: feedSource, theme: theme
+                )
             }
-
-            Spacer(minLength: 0)
         }
-        .padding(12)
-        .containerBackground(theme.bgColor, for: .widget)
+        .widgetSurface(theme)
     }
 
-    private var largeView: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text("ek$ilik")
-                    .font(.caption.bold())
-                    .foregroundColor(theme.accentColor)
-                Spacer()
-                Text(sourceLabel)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-            }
-            .padding(.bottom, 4)
+    private var refreshButton: some View {
+        WidgetButton(
+            symbol: "arrow.clockwise", label: "yenile", theme: theme,
+            action: RefreshWidgetIntent(slot: entry.slot)
+        )
+    }
 
-            ForEach(
-                Array(entry.topics.prefix(WidgetPresentationPolicy.topicLimit(for: .large)))
-            ) { topic in
-                Link(destination: deepLink(for: topic)) {
-                    HStack {
-                        Text(topic.title)
-                            .font(.caption)
-                            .lineLimit(WidgetPresentationPolicy.titleLineLimit(for: .large))
-                            .foregroundColor(theme.textColor)
-                        Spacer()
-                        if let metadata = topic.metadata, !metadata.isEmpty {
-                            Text(metadata)
-                                .font(.caption2)
-                                .foregroundColor(theme.accentColor)
-                        }
-                    }
-                }
-                Divider()
-            }
+    private func pager(step: Int) -> some View {
+        WidgetPager(
+            slot: entry.slot, offset: entry.offset, step: step, count: entry.topics.count, theme: theme
+        )
+    }
 
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .containerBackground(theme.bgColor, for: .widget)
+    private func range(step: Int) -> String? {
+        guard entry.message == nil else { return nil }
+        return WidgetPager.range(offset: entry.offset, step: step, count: entry.topics.count)
     }
 
     func deepLink(for topic: WidgetFeedItem) -> URL {
-        if topic.link.isEmpty {
-            return feedDeepLink
-        }
-        if topic.link.hasPrefix("/entry/"),
-           let id = topic.link.split(separator: "/").last {
-            var components = URLComponents()
-            components.scheme = "eksilik"
-            components.host = "entry"
-            components.path = "/\(id)"
-            return components.url ?? feedDeepLink
-        }
-        var components = URLComponents()
-        components.scheme = "eksilik"
-        components.host = "topic"
-        components.queryItems = [URLQueryItem(name: "link", value: topic.link)]
-        return components.url ?? feedDeepLink
+        WidgetLink.item(topic, fallback: feedSource)
     }
 
-    private var feedDeepLink: URL {
-        let source: String
+    private var feedDeepLink: URL { WidgetLink.feed(feedSource) }
+
+    /// Feeds without a screen of their own open the closest one.
+    private var feedSource: String {
         switch entry.source {
-        case .gundem: source = "gundem"
-        case .bugun: source = "bugun"
-        case .following: source = "takip"
-        case .debe: source = "debe"
-        case .caylaklar: source = "bugun"
-        case .user: source = "gundem"
+        case .gundem, .user: return "gundem"
+        case .bugun, .caylaklar: return "bugun"
+        case .following: return "takip"
+        case .debe: return "debe"
         }
-        var components = URLComponents()
-        components.scheme = "eksilik"
-        components.host = "feed"
-        components.queryItems = [URLQueryItem(name: "source", value: source)]
-        return components.url ?? URL(fileURLWithPath: "/")
     }
 }

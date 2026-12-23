@@ -30,7 +30,7 @@ enum EntrySharing {
         return top
     }
 
-    static func presentScreenshot(of entry: Entry, theme: AppTheme) {
+    static func presentScreenshot(of entry: Entry, theme: ThemePalette) {
         guard let image = EntryScreenshotRenderer(entry: entry, theme: theme).render() else { return }
         present([image])
     }

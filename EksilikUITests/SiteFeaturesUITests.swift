@@ -66,7 +66,10 @@ final class SiteFeaturesUITests: XCTestCase {
         let server = try TopicFixtureServer(extraRoute: fixture.reply)
         let app = XCUIApplication()
         app.launchEnvironment["EKSI_BASE_URL"] = try server.start()
-        app.launchArguments = ["-homeNavigationStyle", "classicBottom", "-isLoggedIn", "YES", "-username", "atlas"]
+        app.launchArguments = [
+            "-onboardingState", "done",
+            "-homeNavigationStyle", "classicBottom", "-isLoggedIn", "YES", "-username", "atlas",
+        ]
         addTeardownBlock { @MainActor in
             app.terminate()
             server.stop()
