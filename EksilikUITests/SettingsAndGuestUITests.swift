@@ -77,25 +77,26 @@ final class SettingsAndGuestUITests: XCTestCase {
         let oldschool = app.buttons["oldschool uygulama ikonu"]
         XCTAssertTrue(oldschool.waitForExistence(timeout: 5))
         if oldschool.value as? String != "seçili" {
-            try applyIcon(oldschool)
+            applyIcon(oldschool)
         }
         capture("icons-top")
         let cat = app.buttons["kedi uygulama ikonu"]
         reveal(cat)
-        try applyIcon(cat)
+        applyIcon(cat)
         capture("icons-new")
         for _ in 0..<7 where !oldschool.isHittable {
             app.swipeDown()
         }
-        try applyIcon(oldschool)
+        applyIcon(oldschool)
     }
 
     /// iOS confirms every icon change with its own alert, which blocks the app until it is dismissed.
     /// Tapping through SpringBoard keeps XCTest from waiting a minute for the blocked app to become idle.
     ///
-    /// Some simulators refuse the change with an input/output error of their own. That one error is
-    /// retried and then skipped, because the app can't influence it; any other error fails the test.
-    private func applyIcon(_ element: XCUIElement) throws {
+    /// Some simulators fail to show that alert and report an input/output error, although the icon is
+    /// saved. The app then either shows the icon as selected or shows the error; after the error a
+    /// second tap succeeds without an alert. Any other error, and a third refusal, fail the test.
+    private func applyIcon(_ element: XCUIElement) {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let refusal = app.alerts["ikon değiştirilemedi"]
         for _ in 0..<3 {
@@ -106,17 +107,18 @@ final class SettingsAndGuestUITests: XCTestCase {
             let confirmation = springboard.alerts.buttons.firstMatch
             if confirmation.waitForExistence(timeout: 10) {
                 confirmation.tap()
-                let selected = expectation(for: NSPredicate(format: "value == %@", "seçili"), evaluatedWith: element)
-                wait(for: [selected], timeout: 5)
+            }
+            let selected = expectation(for: NSPredicate(format: "value == %@", "seçili"), evaluatedWith: element)
+            if XCTWaiter().wait(for: [selected], timeout: 5) == .completed {
                 return
             }
-            XCTAssertTrue(refusal.waitForExistence(timeout: 10), "neither a confirmation nor an error appeared")
+            XCTAssertTrue(refusal.waitForExistence(timeout: 5), "the icon is not selected and no error appeared")
             let reason = refusal.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
             XCTAssertTrue(reason.contains("Input/output error"), reason)
             refusal.buttons["tamam"].tap()
             XCTAssertTrue(refusal.waitForNonExistence(timeout: 5))
         }
-        throw XCTSkip("the simulator refused to change the app icon three times (input/output error)")
+        XCTFail("the app icon could not be changed in three tries")
     }
 
     private func capture(_ name: String) {

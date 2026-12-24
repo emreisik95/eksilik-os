@@ -56,7 +56,7 @@ final class SettingsPickerFeatureTests: XCTestCase {
         for supported in [true, false] {
             let model = IconSelection()
             model.name = "AlternateDictionary"
-            let system = AlternateIconSystem(isSupported: { supported }, apply: model.request)
+            let system = AlternateIconSystem(isSupported: { supported }, apply: model.request, current: { model.name })
             let window = try host(AppIconPickerView(selectedIconName: model.binding, system: system))
             let buttons = try await controls(in: window, minimum: 2)
             buttons[1].sendActions(for: .touchUpInside)
@@ -77,6 +77,21 @@ final class SettingsPickerFeatureTests: XCTestCase {
             alert.dismiss(animated: false)
             window.isHidden = true
         }
+    }
+
+    func testAnErrorAfterTheIconWasSavedCountsAsAChangeAndShowsNoAlert() async throws {
+        let model = IconSelection()
+        let system = AlternateIconSystem(
+            isSupported: { true }, apply: model.request, current: { "AlternateIcon" }
+        )
+        let window = try host(AppIconPickerView(selectedIconName: model.binding, system: system))
+        let buttons = try await controls(in: window, minimum: 2)
+        buttons[1].sendActions(for: .touchUpInside)
+        let reply = try XCTUnwrap(model.reply)
+        reply(NSError(domain: NSPOSIXErrorDomain, code: 5))
+        try await waitUntil { model.name == "AlternateIcon" }
+        XCTAssertNil(window.rootViewController?.presentedViewController)
+        window.isHidden = true
     }
 
     func testServerFieldEditsPersistImmediatelyWithoutSubmittingOrMakingRequests() async throws {

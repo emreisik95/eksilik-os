@@ -71,10 +71,14 @@ extension XCUIApplication {
         let regularWidth = windows.firstMatch.frame.width >= 700
         let controls = regularWidth ? descendants(matching: .any) : tabBars.buttons
         let matches = controls.matching(identifier: name)
-        guard matches.firstMatch.waitForExistence(timeout: 10),
-              let target = matches.allElementsBoundByIndex.filter(\.isHittable).min(by: {
-                  $0.frame.minY < $1.frame.minY
-              }) else {
+        // The tab exists while the splash screen still covers it, so existing isn't enough.
+        let deadline = Date(timeIntervalSinceNow: 15)
+        var target: XCUIElement?
+        repeat {
+            guard matches.firstMatch.waitForExistence(timeout: 10) else { break }
+            target = matches.allElementsBoundByIndex.filter(\.isHittable).min { $0.frame.minY < $1.frame.minY }
+        } while target == nil && Date() < deadline
+        guard let target else {
             return XCTFail("No hittable main tab named \(name) in \(debugDescription)", file: file, line: line)
         }
         target.tap()

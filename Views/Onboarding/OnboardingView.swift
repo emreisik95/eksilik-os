@@ -81,8 +81,8 @@ private struct OnboardingFlow: View {
 
     private var bottomBar: some View {
         HStack {
-            // Added and removed instead of hidden: on iOS 18.5 the hidden button
-            // was seen to stay unreachable for UI tests after it was shown.
+            // Added and removed instead of hidden: on an iOS 26.2 simulator the hidden
+            // button was seen to stay unreachable for UI tests after it was shown.
             ZStack(alignment: .leading) {
                 if model.step.previous != nil {
                     Button(action: model.goBack) {

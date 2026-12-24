@@ -30,7 +30,10 @@ final class FollowingActivityUITests: XCTestCase {
         addTeardownBlock { server.stop() }
         app.launch()
         if #available(iOS 16.4, *) {
-            app.open(try XCTUnwrap(URL(string: "eksilik://feed?source=takip")))
+            // Through the system, as a tapped link arrives. XCUIApplication.open(_:) relaunches the
+            // app, and on CI (iOS 26.2) that launch did not carry the URL.
+            XCTAssertTrue(app.buttons["tüm sekmeler"].waitForExistence(timeout: 10))
+            XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "eksilik://feed?source=takip")))
         } else {
             let menu = app.buttons["tüm sekmeler"]
             XCTAssertTrue(menu.waitForExistence(timeout: 10))

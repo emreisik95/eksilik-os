@@ -6,6 +6,7 @@ struct AlternateIconSystem {
     var apply: (String?, @escaping (Error?) -> Void) -> Void = { name, completion in
         UIApplication.shared.setAlternateIconName(name, completionHandler: completion)
     }
+    var current: () -> String? = { UIApplication.shared.alternateIconName }
 }
 
 struct AppIconPickerView: View {
@@ -122,7 +123,9 @@ struct AppIconPickerView: View {
 
         system.apply(iconName) { error in
             DispatchQueue.main.async {
-                if let error {
+                // iOS saves the icon before it shows its own confirmation, and reports an error
+                // when only that confirmation failed. The icon has changed then.
+                if let error, system.current() != iconName {
                     iconError = error.localizedDescription
                 } else {
                     selectedIconName = iconName
