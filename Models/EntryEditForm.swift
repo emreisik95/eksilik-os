@@ -9,8 +9,3 @@ struct EntryEditForm: Equatable, Sendable {
     let startedAt: String
     let content: String
 }
-
-extension Notification.Name {
-    /// Posted with the entry id as `object` once an edit is saved.
-    static let entryEdited = Notification.Name("entryEdited")
-}

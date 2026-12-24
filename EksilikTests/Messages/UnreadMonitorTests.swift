@@ -78,6 +78,15 @@ final class UnreadMonitorTests: XCTestCase {
         XCTAssertEqual(test.notifier.badge, 1)
     }
 
+    func testABackgroundRefreshPostsWhatIsNew() async throws {
+        let test = try setup(Self.dark)
+        await test.monitor.requestAlerts(true)
+        await test.site.set(Self.events, for: Self.light)
+        await test.monitor.runInBackground()
+        XCTAssertEqual(test.notifier.shown, [.events])
+        XCTAssertTrue(test.session.hasUnreadEvents)
+    }
+
     func testRefusedPermissionLeavesAlertsOffAndSaysWhy() async throws {
         let test = try setup(Self.events, allowed: false)
         await test.monitor.requestAlerts(true)

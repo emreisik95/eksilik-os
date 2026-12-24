@@ -159,3 +159,8 @@ final class EntryComposeViewModel: ObservableObject {
         return mutation.selection
     }
 }
+
+extension Notification.Name {
+    /// Posted with the entry id as `object` once an edit is saved.
+    static let entryEdited = Notification.Name("entryEdited")
+}

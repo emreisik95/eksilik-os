@@ -36,6 +36,24 @@ final class SiteFeaturesUITests: XCTestCase {
         keepScreenshot(of: app, named: "badges")
     }
 
+    func testOpeningTheEventsTabListsTheNewsAndTurnsItsMarkOff() throws {
+        let app = try launch(tab: "profil")
+        let events = app.tabBars.buttons["olay"]
+        XCTAssertTrue(events.waitForExistence(timeout: 15))
+        let marked = expectation(for: NSPredicate(format: "value CONTAINS '1'"), evaluatedWith: events)
+        wait(for: [marked], timeout: 15)
+
+        app.tapVisibleMainTab("olay")
+        let topic = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "Harvest notes")
+        ).firstMatch
+        XCTAssertTrue(topic.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["events.alerts"].exists)
+        let unmarked = expectation(for: NSPredicate(format: "NOT (value CONTAINS '1')"), evaluatedWith: events)
+        wait(for: [unmarked], timeout: 15)
+        keepScreenshot(of: app, named: "events")
+    }
+
     func testEditingAnOwnEntrySavesAndShowsTheNewText() throws {
         let app = try launch(tab: "profil")
         XCTAssertTrue(app.staticTexts["Orchard ledger"].waitForExistence(timeout: 15))
@@ -89,25 +107,22 @@ final class SiteFeaturesUITests: XCTestCase {
 
 private final class SiteFeaturesFixture {
     private var isEdited = false
+    private var hasSeenEvents = false
 
     // TopicFixtureServer dispatches requests serially on its listener queue.
     func reply(_ method: String, _ route: URLComponents) -> TopicFixtureServer.Reply? {
         if method == "POST" { return save(to: route.path) }
         switch route.path {
         case "/top/led":
-            let body = Data(#"{"HasMessages":false,"HasEvents":true,"HasTrash":false}"#.utf8)
+            let body = Data(#"{"HasMessages":false,"HasEvents":\#(!hasSeenEvents),"HasTrash":false}"#.utf8)
             return .init(status: "200 OK", contentType: "application/json", body: body)
-        case "/istatistik":
+        case "/basliklar/olay":
+            hasSeenEvents = true
             return .html("""
-                <div id="content-body"><h3>yazarlar</h3><ul class="index-list">
-                <li><a href="/istatistik/hafta">geçen haftanın yazarları »</a></li></ul></div>
+                <ul class="topic-list partial mobile">
+                <li><a href="/harvest-notes--12">Harvest notes<small>3</small></a></li></ul>
                 """)
-        case "/istatistik/hafta":
-            return .html("""
-                <div id="content-body"><h1>geçen haftanın yazarları</h1><p>her pazartesi yenilenir</p>
-                <ol class="stats topic-list"><li><a href="/biri/birch"><span class="caption">birch</span>
-                <span class="value">1.204</span></a></li></ol></div>
-                """)
+        case "/istatistik", "/istatistik/hafta": return statistics(route.path)
         case "/biri/atlas": return profile("atlas", about: "Orchard ledger")
         case "/biri/birch": return profile("birch", about: "Birch field notes")
         case "/rozetler/atlas":
@@ -126,6 +141,20 @@ private final class SiteFeaturesFixture {
                 """)
         default: return nil
         }
+    }
+
+    private func statistics(_ path: String) -> TopicFixtureServer.Reply {
+        guard path == "/istatistik/hafta" else {
+            return .html("""
+                <div id="content-body"><h3>yazarlar</h3><ul class="index-list">
+                <li><a href="/istatistik/hafta">geçen haftanın yazarları »</a></li></ul></div>
+                """)
+        }
+        return .html("""
+            <div id="content-body"><h1>geçen haftanın yazarları</h1><p>her pazartesi yenilenir</p>
+            <ol class="stats topic-list"><li><a href="/biri/birch"><span class="caption">birch</span>
+            <span class="value">1.204</span></a></li></ol></div>
+            """)
     }
 
     private func save(to path: String) -> TopicFixtureServer.Reply? {

@@ -2,10 +2,10 @@ import XCTest
 
 @MainActor
 final class SettingsAndGuestUITests: XCTestCase {
-    private let app = XCUIApplication()
+    let app = XCUIApplication()
     private var systemShowsIconAlert = false
 
-    private func launchGuest() throws {
+    func launchGuest() throws {
         continueAfterFailure = false
         let server = try TopicFixtureServer()
         addTeardownBlock { server.stop() }
@@ -15,26 +15,26 @@ final class SettingsAndGuestUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons.matching(identifier: "ayarlar").firstMatch.waitForExistence(timeout: 20))
     }
 
-    private func row(_ name: String) -> XCUIElement {
+    func row(_ name: String) -> XCUIElement {
         let label = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")
         return app.buttons.matching(label).firstMatch
     }
 
-    private func reveal(_ element: XCUIElement) {
+    func reveal(_ element: XCUIElement) {
         for _ in 0..<7 where !element.isHittable {
             app.swipeUp()
         }
         XCTAssertTrue(element.isHittable, element.description)
     }
 
-    private func openSettings(_ name: String) {
+    func openSettings(_ name: String) {
         app.tapVisibleMainTab("ayarlar")
         let target = row(name)
         reveal(target)
         target.tap()
     }
 
-    private func relaunch() {
+    func relaunch() {
         app.terminate()
         app.launch()
         XCTAssertTrue(app.tabBars.buttons.matching(identifier: "anasayfa").firstMatch.waitForExistence(timeout: 20))
@@ -125,7 +125,7 @@ final class SettingsAndGuestUITests: XCTestCase {
         XCTAssertFalse(systemShowsIconAlert, "the app icon could not be changed in three tries")
     }
 
-    private func capture(_ name: String) {
+    func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways

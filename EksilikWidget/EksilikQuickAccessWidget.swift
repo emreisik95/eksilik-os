@@ -35,6 +35,10 @@ struct QuickAccessView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
+        layout(for: family)
+    }
+
+    func layout(for family: WidgetFamily) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("ek$ilik")
                 .font(.caption.bold())
