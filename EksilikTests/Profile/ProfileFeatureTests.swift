@@ -248,7 +248,9 @@ final class ProfileFeatureTests: XCTestCase {
         XCTAssertFalse(model.isLoadingEntries)
         XCTAssertFalse(model.isLoadingMore)
     }
+}
 
+extension ProfileFeatureTests {
     func testConnectionsLoadOnceAndForceRefreshPreservesPeopleOnError() async {
         let record = ProfileRequests()
         let client = client { request in
