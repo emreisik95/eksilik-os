@@ -42,7 +42,7 @@ struct ImageLightboxView: View {
     var body: some View {
         ZStack {
             Color.black
-                .opacity(1 - pullProgress * 0.8)
+                .opacity(1 - Double(pullProgress) * 0.8)
                 .ignoresSafeArea()
 
             pages
@@ -50,7 +50,7 @@ struct ImageLightboxView: View {
                 .offset(y: pullDistance)
 
             controls
-                .opacity(1 - pullProgress * 2)
+                .opacity(1 - Double(pullProgress) * 2)
         }
         .background {
             DownwardPanReader(isEnabled: canPullToClose) { distance in
