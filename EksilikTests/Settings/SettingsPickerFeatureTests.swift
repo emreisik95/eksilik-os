@@ -8,26 +8,26 @@ final class SettingsPickerFeatureTests: XCTestCase {
     func testEveryNavigationChoicePersistsAndRendersADifferentLivePreview() async throws {
         let defaults = try isolatedDefaults()
         let preferences = UserPreferences(defaults: defaults)
-        let window = try host(HomeNavigationStylePickerView(), preferences: preferences)
+        preferences.homeNavigationStyle = try XCTUnwrap(HomeNavigationStyle.allCases.last)
+        // Without animations a changed sample is a finished one, however slow the machine is.
+        let picker = HomeNavigationStylePickerView().transaction { $0.disablesAnimations = true }
+        let window = try host(picker, preferences: preferences)
+        var previous = try sample(
+            in: window, above: await controls(in: window, minimum: HomeNavigationStyle.allCases.count)[0]
+        )
         var previews = Set<Data>()
         for (index, style) in HomeNavigationStyle.allCases.enumerated() {
             let buttons = try await controls(in: window, minimum: HomeNavigationStyle.allCases.count)
             buttons[index].sendActions(for: .touchUpInside)
             XCTAssertEqual(preferences.homeNavigationStyle, style)
             XCTAssertEqual(UserPreferences(defaults: defaults).homeNavigationStyle, style)
-            try await Task.sleep(for: .milliseconds(280))
-            window.layoutIfNeeded()
-            // The live sample is 270 points high, immediately above the heading and grid.
-            let firstRow = buttons[0].convert(buttons[0].bounds, to: window).minY
-            let sample = CGRect(x: 24, y: firstRow - 328, width: window.bounds.width - 48, height: 270)
-            XCTAssertTrue(window.bounds.contains(sample), "Expected the live sample above the options")
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let image = UIGraphicsImageRenderer(size: sample.size, format: format).image { context in
-                context.cgContext.translateBy(x: -sample.minX, y: -sample.minY)
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            var current = previous
+            try await waitUntil("\(style) shows the same sample as the choice before it") {
+                current = try self.sample(in: window, above: buttons[0])
+                return current != previous
             }
-            previews.insert(try XCTUnwrap(image.pngData()))
+            previews.insert(current)
+            previous = current
         }
         XCTAssertEqual(previews.count, HomeNavigationStyle.allCases.count)
     }
@@ -97,6 +97,21 @@ final class SettingsPickerFeatureTests: XCTestCase {
         XCTAssertEqual(UserPreferences(defaults: defaults).baseURL, address)
     }
 
+    /// The live sample is 270 points high, immediately above the heading and grid.
+    private func sample(in window: UIWindow, above firstButton: UIView) throws -> Data {
+        window.layoutIfNeeded()
+        let firstRow = firstButton.convert(firstButton.bounds, to: window).minY
+        let sample = CGRect(x: 24, y: firstRow - 328, width: window.bounds.width - 48, height: 270)
+        XCTAssertTrue(window.bounds.contains(sample), "Expected the live sample above the options")
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: sample.size, format: format).image { context in
+            context.cgContext.translateBy(x: -sample.minX, y: -sample.minY)
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        return try XCTUnwrap(image.pngData())
+    }
+
     private func isolatedDefaults() throws -> UserDefaults {
         let suite = "SettingsPickerFeatureTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -138,13 +153,18 @@ final class SettingsPickerFeatureTests: XCTestCase {
         return current + parent.subviews.flatMap { views(of: type, in: $0) }
     }
 
-    private func waitUntil(_ condition: () -> Bool) async throws {
+    private func waitUntil(
+        _ failure: String = "The screen did not reach the expected state",
+        file: StaticString = #filePath, line: UInt = #line,
+        _ condition: () throws -> Bool
+    ) async throws {
         let clock = ContinuousClock()
         let limit = clock.now.advanced(by: .seconds(4))
         while clock.now < limit {
-            if condition() { return }
+            if try condition() { return }
             try await Task.sleep(for: .milliseconds(20))
         }
+        XCTFail(failure, file: file, line: line)
         throw URLError(.timedOut)
     }
 }

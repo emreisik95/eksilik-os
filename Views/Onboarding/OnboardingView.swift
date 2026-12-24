@@ -41,11 +41,14 @@ private struct OnboardingFlow: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Button(skipTitle, action: onFinish)
-                    .settingsFont(baseSize: 16, weight: .medium)
-                    .foregroundColor(themeManager.current.dateColor)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityIdentifier("onboarding.skip")
+                Button(action: onFinish) {
+                    Text(skipTitle)
+                        .settingsFont(baseSize: 16, weight: .medium)
+                        .foregroundColor(themeManager.current.dateColor)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("onboarding.skip")
             }
             .padding(.horizontal, 20)
 
@@ -78,14 +81,21 @@ private struct OnboardingFlow: View {
 
     private var bottomBar: some View {
         HStack {
-            Button("geri", action: model.goBack)
-                .settingsFont(baseSize: 17, weight: .medium)
-                .foregroundColor(themeManager.current.accentColor)
-                .frame(minWidth: 88, minHeight: 50, alignment: .leading)
-                .opacity(model.step.previous == nil ? 0 : 1)
-                .disabled(model.step.previous == nil)
-                .accessibilityHidden(model.step.previous == nil)
-                .accessibilityIdentifier("onboarding.back")
+            // Added and removed instead of hidden: on iOS 18.5 the hidden button
+            // was seen to stay unreachable for UI tests after it was shown.
+            ZStack(alignment: .leading) {
+                if model.step.previous != nil {
+                    Button(action: model.goBack) {
+                        Text("geri")
+                            .settingsFont(baseSize: 17, weight: .medium)
+                            .foregroundColor(themeManager.current.accentColor)
+                            .frame(minWidth: 88, minHeight: 50, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("onboarding.back")
+                }
+            }
+            .frame(minWidth: 88, minHeight: 50, alignment: .leading)
 
             Spacer(minLength: 8)
 

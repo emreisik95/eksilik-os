@@ -302,4 +302,39 @@ final class ProfileFeatureTests: XCTestCase {
         let queries = await record.requests.map { $0.url?.query }
         XCTAssertEqual(queries, [1, 2, 2, 3].map { "nick=yazar&pageIndex=\($0)" })
     }
+
+    func testRefreshingConnectionsWinsOverAPageStillLoading() async {
+        let record = ProfileRequests()
+        let paused = PausedResponse()
+        let started = expectation(description: "The second page is on its way")
+        let client = client { request in
+            await record.record(request)
+            switch await record.requests.count {
+            case 1: return reply(#"[{"Nick": {"Value": "ay"}}]"#)
+            case 2:
+                await paused.wait(started)
+                return reply(#"[{"Nick": {"Value": "eski"}}]"#)
+            case 3: return reply(#"[{"Nick": {"Value": "su"}}]"#)
+            default: return reply(#"[{"Nick": {"Value": "yel"}}]"#)
+            }
+        }
+        let view = ProfileConnectionsViewModel(
+            path: "/takip/yazar", title: "takip", userService: UserService(client: client)
+        )
+        await view.load()
+        let stalePage = Task { await view.loadMore() }
+        await fulfillment(of: [started], timeout: 5)
+
+        await view.load(force: true)
+        XCTAssertEqual(view.people.map(\.username), ["su"])
+        await view.loadMore()
+        XCTAssertEqual(view.people.map(\.username), ["su", "yel"])
+
+        await paused.finish()
+        await stalePage.value
+        XCTAssertEqual(view.people.map(\.username), ["su", "yel"])
+        XCTAssertNil(view.error)
+        let queries = await record.requests.map { $0.url?.query }
+        XCTAssertEqual(queries, [1, 2, 1, 2].map { "nick=yazar&pageIndex=\($0)" })
+    }
 }

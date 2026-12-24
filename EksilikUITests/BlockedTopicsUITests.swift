@@ -3,6 +3,7 @@ import XCTest
 final class BlockedTopicsUITests: XCTestCase {
     @MainActor
     private func openFilters(in app: XCUIApplication) throws {
+        app.launchArguments = ["-onboardingState", "done"]
         app.launchEnvironment["EKSI_BASE_URL"] = "http://127.0.0.1:1"
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["ayarlar"].firstMatch.waitForExistence(timeout: 20))

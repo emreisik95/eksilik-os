@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
+    let homeNavigation: NavigationCoordinator
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var session: SessionManager
     @EnvironmentObject private var deepLinkRouter: DeepLinkRouter
@@ -49,7 +50,7 @@ struct ContentView: View {
     private func tabContent(for tab: MainTab) -> some View {
         switch tab {
         case .home:
-            HomeTabView()
+            HomeTabView(nav: homeNavigation)
         case .search:
             SearchView()
         case .events:

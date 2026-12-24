@@ -63,7 +63,7 @@ struct ProfileConnectionsView: View {
             ProgressView()
                 .frame(minHeight: 44)
                 .task { await viewModel.loadMore() }
-                .id(viewModel.people.count)
+                .id("\(viewModel.revision)-\(viewModel.people.count)")
         }
     }
 

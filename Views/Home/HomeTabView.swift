@@ -6,7 +6,7 @@ struct HomeTabView: View {
     @EnvironmentObject private var session: SessionManager
     @EnvironmentObject var preferences: UserPreferences
     @EnvironmentObject private var deepLinkRouter: DeepLinkRouter
-    @StateObject var nav = NavigationCoordinator()
+    @ObservedObject var nav: NavigationCoordinator
     @State var selectedTab = TopicListViewModel.ListType(rawValue: HomeTabCatalog.initialID) ?? .popular
     @State private var selectedYear: Int?
     @State var isSidebarOpen = false
@@ -67,10 +67,6 @@ struct HomeTabView: View {
         }
         .onAppear {
             ensureValidSelection()
-            consumePendingDeepLink()
-        }
-        .onChange(of: deepLinkRouter.pendingRoute) { _ in
-            consumePendingDeepLink()
         }
         .onChange(of: deepLinkRouter.homeReselectionToken) { _ in
             resetToGundem()
@@ -89,12 +85,6 @@ struct HomeTabView: View {
                 isSidebarOpen = false
             }
         }
-    }
-
-    private func consumePendingDeepLink() {
-        guard deepLinkRouter.selectedMainTab == .home,
-              let route = deepLinkRouter.consumeRoute() else { return }
-        nav.show(route)
     }
 
     private func resetToGundem() {

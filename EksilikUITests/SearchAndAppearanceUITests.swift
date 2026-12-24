@@ -5,6 +5,7 @@ final class SearchAndAppearanceUITests: XCTestCase {
     private func launchGuest() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["-onboardingState", "done"]
         app.launchEnvironment["EKSI_BASE_URL"] = "http://127.0.0.1:1"
         app.launch()
         XCTAssertTrue(app.tabBars.buttons.matching(identifier: "ayarlar").firstMatch.waitForExistence(timeout: 20))
@@ -31,7 +32,10 @@ final class SearchAndAppearanceUITests: XCTestCase {
         let app = launchGuest()
         app.tapVisibleMainTab("ayarlar")
         let layout = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "entry görünümü")).firstMatch
-        let styles = ["klasik ekşi", "X", "Instagram", "LinkedIn", "Reddit", "okuma", "terminal", "minimal"]
+        let styles = [
+            "klasik ekşi", "ekşi uygulaması", "Şükela Reader", "EkşiDeck", "X", "Instagram",
+            "LinkedIn", "Reddit", "okuma", "terminal", "minimal",
+        ]
         let original = try XCTUnwrap(styles.first { layout.label.hasSuffix($0) }, layout.label)
         addTeardownBlock { @MainActor in
             app.terminate()
