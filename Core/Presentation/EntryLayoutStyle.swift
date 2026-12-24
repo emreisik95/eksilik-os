@@ -2,6 +2,9 @@ import Foundation
 
 enum EntryLayoutFamily: String, CaseIterable, Hashable, Sendable {
     case classic
+    case eksiApp
+    case sukela
+    case eksiDeck
     case xFeed
     case instagram
     case linkedIn
@@ -13,6 +16,9 @@ enum EntryLayoutFamily: String, CaseIterable, Hashable, Sendable {
 
 enum EntryLayoutStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     case classic
+    case eksiApp
+    case sukela
+    case eksiDeck
     case xFeed
     case instagram
     case linkedIn
@@ -26,6 +32,9 @@ enum EntryLayoutStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     var name: String {
         switch self {
         case .classic: return "klasik ekşi"
+        case .eksiApp: return "ekşi uygulaması"
+        case .sukela: return "Şükela Reader"
+        case .eksiDeck: return "EkşiDeck"
         case .xFeed: return "X"
         case .instagram: return "Instagram"
         case .linkedIn: return "LinkedIn"
@@ -39,6 +48,9 @@ enum EntryLayoutStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     var summary: String {
         switch self {
         case .classic: return "tanıdık ekşi sözlük akışı"
+        case .eksiApp: return "düğmeler solda, yazar ve avatar sağ altta"
+        case .sukela: return "tarih ve yazar sağda, düğmeler en altta"
+        case .eksiDeck: return "ince çerçeveli kutu, sağ altta yazar"
         case .xFeed: return "avatar solda, hızlı sosyal akış"
         case .instagram: return "yazar ve medya odaklı gönderi"
         case .linkedIn: return "kimlik başlıklı profesyonel kart"
@@ -52,6 +64,9 @@ enum EntryLayoutStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     var systemImage: String {
         switch self {
         case .classic: return "rectangle.split.3x1"
+        case .eksiApp: return "drop"
+        case .sukela: return "chevron.up.chevron.down"
+        case .eksiDeck: return "rectangle"
         case .xFeed: return "bubble.left"
         case .instagram: return "camera"
         case .linkedIn: return "person.text.rectangle"
@@ -65,6 +80,9 @@ enum EntryLayoutStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     var family: EntryLayoutFamily {
         switch self {
         case .classic: return .classic
+        case .eksiApp: return .eksiApp
+        case .sukela: return .sukela
+        case .eksiDeck: return .eksiDeck
         case .xFeed: return .xFeed
         case .instagram: return .instagram
         case .linkedIn: return .linkedIn
@@ -88,6 +106,42 @@ enum EntryLayoutStyle: String, CaseIterable, Codable, Identifiable, Sendable {
                 showsAvatar: true,
                 separatorHeight: 6,
                 cornerRadius: 0
+            )
+        case .eksiApp:
+            return EntryLayoutPresentation(
+                horizontalPadding: 16,
+                verticalPadding: 14,
+                contentSpacing: 12,
+                metadataPlacement: .footer,
+                container: .fullWidth,
+                actionStyle: .compact,
+                showsAvatar: true,
+                separatorHeight: 1,
+                cornerRadius: 0
+            )
+        case .sukela:
+            return EntryLayoutPresentation(
+                horizontalPadding: 14,
+                verticalPadding: 12,
+                contentSpacing: 12,
+                metadataPlacement: .footer,
+                container: .fullWidth,
+                actionStyle: .compact,
+                showsAvatar: true,
+                separatorHeight: 1,
+                cornerRadius: 0
+            )
+        case .eksiDeck:
+            return EntryLayoutPresentation(
+                horizontalPadding: 14,
+                verticalPadding: 12,
+                contentSpacing: 12,
+                metadataPlacement: .footer,
+                container: .card,
+                actionStyle: .compact,
+                showsAvatar: false,
+                separatorHeight: 0,
+                cornerRadius: 6
             )
         case .xFeed:
             return EntryLayoutPresentation(

@@ -30,6 +30,9 @@ extension ProfileView {
             .background(themeManager.current.backgroundColor.ignoresSafeArea())
             .navigationTitle(profileTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) { profileActionsMenu }
+            }
             .modifier(ProfileMessageToolbarModifier {
                 if horizontalSizeClass == .regular {
                     navigation.popToRoot()
@@ -76,6 +79,9 @@ extension ProfileView {
         .background(themeManager.current.backgroundColor.ignoresSafeArea())
         .navigationTitle(profileTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) { profileActionsMenu }
+        }
     }
 
     private func profileOptions(_ profile: UserProfile) -> some View {

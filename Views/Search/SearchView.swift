@@ -119,7 +119,7 @@ private extension SearchView {
                 title: "arama tamamlanamadı",
                 detail: "bağlantıyı kontrol edip yeniden deneyebilirsin",
                 actionTitle: L10n.Common.retry,
-                action: viewModel.search
+                action: { viewModel.search() }
             )
         }
     }
@@ -128,6 +128,24 @@ private extension SearchView {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
                 discoveryCard
+
+                RouteLink(route: .advancedSearch) {
+                    resultRow(
+                        title: "detaylı arama",
+                        subtitle: "yazar, tarih, şükela ve favorilere göre",
+                        icon: "slider.horizontal.3"
+                    )
+                }
+                .buttonStyle(.plain)
+
+                RouteLink(route: .statistics(path: nil, title: "istatistikler")) {
+                    resultRow(
+                        title: "istatistikler",
+                        subtitle: "haftanın en beğenilenleri ve sözlüğün listeleri",
+                        icon: "chart.bar"
+                    )
+                }
+                .buttonStyle(.plain)
 
                 if !viewModel.channels.isEmpty {
                     SearchSectionHeader(title: "kanalları keşfet", count: viewModel.channels.count)

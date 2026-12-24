@@ -122,7 +122,7 @@ struct EntryLayoutPickerView: View {
     }
 }
 
-private struct EntryLayoutPreview: View {
+struct EntryLayoutPreview: View {
     let style: EntryLayoutStyle
 
     @EnvironmentObject private var themeManager: ThemeManager

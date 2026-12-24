@@ -23,8 +23,8 @@ struct LoginWebView: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
 
         Task { @MainActor in
-            CookiePersistence.restore()
-            await CookiePersistence.injectIntoWebView()
+            CookiePersistence.shared.restore()
+            await CookiePersistence.shared.injectIntoWebView()
             if let url = URL(string: EksiRouter.baseURL + EksiEndpoint.login.path) {
                 webView.load(URLRequest(url: url))
             }
@@ -66,10 +66,11 @@ struct LoginWebView: UIViewRepresentable {
 
         private func syncCookiesAndFinish(webView: WKWebView, username: String?) {
             webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-                let hasAuthCookie = LoginFlowPolicy.hasAuthCookie(in: cookies)
+                let persistence = CookiePersistence.shared
+                let hasAuthCookie = LoginFlowPolicy.hasAuthCookie(in: cookies.filter(persistence.shouldMirror))
                 guard hasAuthCookie else { return }
 
-                CookiePersistence.saveBrowserCookies(cookies)
+                persistence.saveBrowserCookies(cookies)
 
                 let completion = LoginFlowPolicy.Completion.authenticated(username: username)
                 if LoginFlowPolicy.shouldRecoverUsername(

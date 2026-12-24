@@ -10,27 +10,39 @@ final class TopicListViewModel: ObservableObject {
     @Published var error: String?
     @Published var pagination: Pagination = .empty
 
-    private let topicService = TopicService()
+    private let topicService: TopicService
+    private let snapshotStore: WidgetSnapshotStore
+    private let reloadWidget: () -> Void
     private var blockedStore: BlockedTopicStore?
     private var loadGeneration = UUID()
 
     enum ListType: String {
         case popular, today, todayInHistory, events
         case following, followingFavorites, latest, debe
-        case eksiSeyler, kenar, caylaklar, cop
+        case eksiSeyler, kenar, caylaklar, cop, basiboslar
     }
 
     let listType: ListType
     private var currentPage = 1
     var year: Int?
 
-    init(listType: ListType) {
+    init(
+        listType: ListType,
+        topicService: TopicService = TopicService(),
+        snapshotStore: WidgetSnapshotStore = .shared,
+        reloadWidget: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }
+    ) {
         self.listType = listType
+        self.topicService = topicService
+        self.snapshotStore = snapshotStore
+        self.reloadWidget = reloadWidget
     }
 
     func configure(blockedStore: BlockedTopicStore) {
         self.blockedStore = blockedStore
+        let originalCount = topics.count
         topics.removeAll { blockedStore.isBlocked($0.title) }
+        if topics.count != originalCount { persistWidgetSnapshotIfNeeded() }
     }
 
     func loadTopics() async {
@@ -39,8 +51,6 @@ final class TopicListViewModel: ObservableObject {
         isLoading = true
         isLoadingMore = false
         error = nil
-        currentPage = 1
-
         let filter: (String) -> Bool = { [weak blockedStore] title in
             blockedStore?.isBlocked(title) ?? false
         }
@@ -48,6 +58,7 @@ final class TopicListViewModel: ObservableObject {
         do {
             let result = try await fetchPage(1, isBlocked: filter)
             guard loadGeneration == generation else { return }
+            currentPage = 1
             topics = TopicPageMerger.merge(existing: [], incoming: result.topics)
             pagination = result.pagination
             hasMore = result.pagination.hasNextPage && !result.topics.isEmpty
@@ -65,7 +76,11 @@ final class TopicListViewModel: ObservableObject {
     func loadMore() async {
         guard hasMore, !isLoading, !isLoadingMore else { return }
         isLoadingMore = true
-        defer { isLoadingMore = false }
+        let generation = loadGeneration
+        error = nil
+        defer {
+            if loadGeneration == generation { isLoadingMore = false }
+        }
         let nextPage = currentPage + 1
 
         let filter: (String) -> Bool = { [weak blockedStore] title in
@@ -74,6 +89,7 @@ final class TopicListViewModel: ObservableObject {
 
         do {
             let result = try await fetchPage(nextPage, isBlocked: filter)
+            guard loadGeneration == generation else { return }
             let merged = TopicPageMerger.merge(existing: topics, incoming: result.topics)
             let addedCount = merged.count - topics.count
             topics = merged
@@ -81,13 +97,16 @@ final class TopicListViewModel: ObservableObject {
             pagination = result.pagination
             hasMore = addedCount > 0 && result.pagination.hasNextPage
         } catch {
+            guard loadGeneration == generation else { return }
             self.error = error.localizedDescription
         }
     }
 
     func blockTopic(_ title: String) {
         blockedStore?.block(title)
-        topics.removeAll { $0.title == title }
+        let originalCount = topics.count
+        topics.removeAll { blockedStore?.isBlocked($0.title) ?? ($0.title == title) }
+        if topics.count != originalCount { persistWidgetSnapshotIfNeeded() }
     }
 
     // The enum switch intentionally keeps every supported home source explicit.
@@ -136,6 +155,9 @@ final class TopicListViewModel: ObservableObject {
         case .cop:
             let topics = try await topicService.fetchFromEndpoint(.cop, isBlocked: isBlocked)
             return (topics, .empty)
+        case .basiboslar:
+            let topics = try await topicService.fetchFromEndpoint(.basiboslar, isBlocked: isBlocked)
+            return (topics, .empty)
         }
     }
 
@@ -156,7 +178,7 @@ final class TopicListViewModel: ObservableObject {
             return
         }
 
-        let items = topics.prefix(15).map { topic in
+        let items = topics.prefix(WidgetFeedParser.itemLimit).map { topic in
             WidgetFeedItem(
                 title: topic.title,
                 subtitle: source == .debe ? "debe" : nil,
@@ -164,9 +186,9 @@ final class TopicListViewModel: ObservableObject {
                 link: topic.link
             )
         }
-        WidgetSnapshotStore.shared.save(
+        snapshotStore.save(
             WidgetFeedSnapshot(source: source, items: Array(items), updatedAt: Date())
         )
-        WidgetCenter.shared.reloadTimelines(ofKind: "EksilikWidget")
+        reloadWidget()
     }
 }

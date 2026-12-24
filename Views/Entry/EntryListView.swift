@@ -4,6 +4,7 @@ struct EntryListView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var session: SessionManager
     @EnvironmentObject var preferences: UserPreferences
+    @ObservedObject private var experience = ReadingExperienceStore.shared
     @StateObject private var viewModel: EntryListViewModel
     let title: String
     private let onNavigate: @MainActor (Route) -> Void
@@ -12,6 +13,8 @@ struct EntryListView: View {
     @State private var showDownloadOptions = false
     @State private var galleryPresentation: ImageGalleryPresentation?
     @State private var showFilterSwipeOnboarding = false
+    @State private var collapsedEntries: Set<String> = []
+    @State private var isPullingToRefresh = false
     @AppStorage(EntryListChromePolicy.filterSwipeOnboardingStorageKey)
     private var hasSeenFilterSwipeOnboarding = false
 
@@ -50,40 +53,14 @@ struct EntryListView: View {
             } else if viewModel.entries.isEmpty {
                 EmptyStateView(message: L10n.Entry.noEntries)
             } else {
-                List {
-                    ForEach(Array(viewModel.entries.enumerated()), id: \.element.id) { index, entry in
-                        EntryRowView(
-                            entry: entry,
-                            isEven: index % 2 == 0,
-                            onNavigate: onNavigate,
-                            onFavorite: { Task { await viewModel.toggleFavorite(for: entry) } },
-                            onUpvote: { Task { await viewModel.vote(for: entry, rate: 1) } },
-                            onDownvote: { Task { await viewModel.vote(for: entry, rate: -1) } },
-                            onOpenImages: { imageURLs, index in
-                                galleryPresentation = ImageGalleryPresentation(
-                                    imageURLs: imageURLs,
-                                    initialIndex: index
-                                )
-                            }
-                        )
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(themeManager.current.backgroundColor)
-                        .listRowSeparator(.hidden)
-                    }
+                if let page = viewModel.resumePage {
+                    ReadingResumeBanner(
+                        page: page,
+                        onResume: { Task { await viewModel.resumeReading() } },
+                        onDismiss: { viewModel.dismissResume() }
+                    )
                 }
-                .listStyle(.plain)
-                .id(EntryListContentIdentity(
-                    layout: preferences.entryLayoutStyle,
-                    page: viewModel.pagination.currentPage,
-                    filter: viewModel.activeFilter
-                ))
-                .animation(.easeInOut(duration: 0.2), value: preferences.entryLayoutStyle)
-            }
-
-            // Loading overlay when switching filters
-            if viewModel.isLoading && !viewModel.entries.isEmpty {
-                ProgressView()
-                    .padding(6)
+                entryList
             }
 
             // Always visible: filter bar + pagination
@@ -109,12 +86,11 @@ struct EntryListView: View {
                     .multilineTextAlignment(.center)
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    showDownloadOptions = true
-                } label: {
-                    Image(systemName: "arrow.down.circle")
-                }
-                .accessibilityLabel("başlığı çevrimdışı indir")
+                TopicOptionsMenu(
+                    viewModel: viewModel,
+                    onDownload: { showDownloadOptions = true },
+                    onNavigate: onNavigate
+                )
             }
             if session.isLoggedIn {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -172,12 +148,117 @@ struct EntryListView: View {
                 showFilterSwipeOnboarding = true
             }
         }
-        .refreshable { await viewModel.loadEntries() }
+        .onReceive(NotificationCenter.default.publisher(for: .entryEdited)) { note in
+            guard let id = note.object as? String else { return }
+            Task { await viewModel.refreshEntry(id: id) }
+        }
+        .alert(
+            "bir şey ters gitti",
+            isPresented: Binding(
+                get: { viewModel.actionError != nil },
+                set: { if !$0 { viewModel.actionError = nil } }
+            )
+        ) {
+            Button("tamam", role: .cancel) {}
+        } message: {
+            Text(viewModel.actionError ?? "")
+        }
     }
 
 }
 
 private extension EntryListView {
+    // MARK: - Entries
+
+    private var entryList: some View {
+        List {
+            ForEach(Array(viewModel.entries.enumerated()), id: \.element.id) { index, entry in
+                VStack(spacing: 0) {
+                    if let page = viewModel.appendedPageStarts[entry.id] {
+                        EntryPageDivider(page: page)
+                    }
+                    if collapsedEntries.contains(entry.id) {
+                        CollapsedEntryRow(entry: entry) { toggleCollapse(entry) }
+                    } else {
+                        entryRow(entry, index: index)
+                    }
+                }
+                .modifier(EntrySwipeModifier(
+                    entry: entry,
+                    isCollapsed: collapsedEntries.contains(entry.id),
+                    onNavigate: onNavigate,
+                    onFavorite: { Task { await viewModel.toggleFavorite(for: entry) } },
+                    onVote: { rate in Task { await viewModel.vote(for: entry, rate: rate) } },
+                    onToggleCollapse: { toggleCollapse(entry) }
+                ))
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(themeManager.current.backgroundColor)
+                .listRowSeparator(.hidden)
+            }
+
+            if experience.continuousScrolling && viewModel.pagination.hasNextPage {
+                EntryNextPageFooter(
+                    isLoading: viewModel.isLoadingNextPage,
+                    didFail: viewModel.nextPageFailed,
+                    onLoad: { Task { await viewModel.loadNextPage() } }
+                )
+                .id(viewModel.pagination.currentPage)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(themeManager.current.backgroundColor)
+                .listRowSeparator(.hidden)
+            }
+        }
+        .listStyle(.plain)
+        // On the list alone: anywhere higher, the filter bar inherits it and
+        // can be pulled down as well.
+        .refreshable {
+            isPullingToRefresh = true
+            await viewModel.loadEntries()
+            isPullingToRefresh = false
+        }
+        .overlay(alignment: .bottom) {
+            if viewModel.isLoading && !isPullingToRefresh {
+                ProgressView()
+                    .padding(8)
+                    .background(themeManager.current.cellSecondaryColor, in: Circle())
+                    .padding(.bottom, 8)
+            }
+        }
+        .id(EntryListContentIdentity(
+            layout: preferences.entryLayoutStyle,
+            page: viewModel.firstLoadedPage,
+            filter: viewModel.activeFilter
+        ))
+        .id(viewModel.pageJumpCount)
+        .animation(.easeInOut(duration: 0.2), value: preferences.entryLayoutStyle)
+    }
+
+    private func toggleCollapse(_ entry: Entry) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            if collapsedEntries.remove(entry.id) == nil {
+                collapsedEntries.insert(entry.id)
+            }
+        }
+    }
+
+    private func entryRow(_ entry: Entry, index: Int) -> some View {
+        EntryRowView(
+            entry: entry,
+            isEven: index % 2 == 0,
+            onNavigate: onNavigate,
+            onFavorite: { Task { await viewModel.toggleFavorite(for: entry) } },
+            onUpvote: { Task { await viewModel.vote(for: entry, rate: 1) } },
+            onDownvote: { Task { await viewModel.vote(for: entry, rate: -1) } },
+            onOpenImages: { imageURLs, index in
+                galleryPresentation = ImageGalleryPresentation(
+                    imageURLs: imageURLs,
+                    initialIndex: index
+                )
+            },
+            onDelete: { Task { await viewModel.deleteEntry(id: entry.id) } }
+        )
+    }
+
     // MARK: - Filter Bar
 
     private var filterBar: some View {
@@ -284,56 +365,5 @@ private extension EntryListView {
                     ? themeManager.current.accentColor
                     : themeManager.current.cellSecondaryColor)
         )
-    }
-}
-
-private struct EntryFilterSwipeOnboardingView: View {
-    @EnvironmentObject private var themeManager: ThemeManager
-    let onDismiss: () -> Void
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "arrow.left.and.right.circle.fill")
-                .font(.system(size: 54))
-                .foregroundColor(themeManager.current.accentColor)
-
-            VStack(spacing: 8) {
-                Text("filtreler arasında gezin")
-                    .font(.title3.bold())
-                    .foregroundColor(themeManager.current.labelColor)
-                Text("Tümü, bugün, şükela ve diğer filtreleri görmek için filtre şeridini sağa veya sola kaydır.")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-
-            HStack(spacing: 10) {
-                Image(systemName: "hand.draw")
-                    .foregroundColor(themeManager.current.accentColor)
-                Text("İstediğin görünüme geçmek için filtreye dokun.")
-                    .font(.footnote)
-                    .foregroundColor(themeManager.current.labelColor)
-                Spacer()
-            }
-            .padding(12)
-            .background(
-                themeManager.current.cellSecondaryColor,
-                in: RoundedRectangle(cornerRadius: 12)
-            )
-
-            Button(action: onDismiss) {
-                Text("anladım")
-                    .font(.body.weight(.semibold))
-                    .foregroundColor(themeManager.current.backgroundColor)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 48)
-                    .background(
-                        themeManager.current.accentColor,
-                        in: RoundedRectangle(cornerRadius: 12)
-                    )
-            }
-        }
-        .padding(24)
-        .background(themeManager.current.backgroundColor.ignoresSafeArea())
     }
 }

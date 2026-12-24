@@ -87,4 +87,12 @@ final class TopicRequestTests: XCTestCase {
             "bu filtrede entry bulunamadı"
         )
     }
+
+    func testSharedAddressIsTheTopicWithoutTheReadersFilters() {
+        XCTAssertEqual(
+            TopicRequest(link: "/orchard--42?a=popular&p=3").shareURL?.absoluteString,
+            "https://eksisozluk.com/orchard--42"
+        )
+        XCTAssertNil(TopicRequest(link: "").shareURL)
+    }
 }

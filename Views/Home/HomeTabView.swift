@@ -6,7 +6,7 @@ struct HomeTabView: View {
     @EnvironmentObject private var session: SessionManager
     @EnvironmentObject var preferences: UserPreferences
     @EnvironmentObject private var deepLinkRouter: DeepLinkRouter
-    @StateObject var nav = NavigationCoordinator()
+    @ObservedObject var nav: NavigationCoordinator
     @State var selectedTab = TopicListViewModel.ListType(rawValue: HomeTabCatalog.initialID) ?? .popular
     @State private var selectedYear: Int?
     @State var isSidebarOpen = false
@@ -67,10 +67,6 @@ struct HomeTabView: View {
         }
         .onAppear {
             ensureValidSelection()
-            consumePendingDeepLink()
-        }
-        .onChange(of: deepLinkRouter.pendingRoute) { _ in
-            consumePendingDeepLink()
         }
         .onChange(of: deepLinkRouter.homeReselectionToken) { _ in
             resetToGundem()
@@ -91,12 +87,6 @@ struct HomeTabView: View {
         }
     }
 
-    private func consumePendingDeepLink() {
-        guard deepLinkRouter.selectedMainTab == .home,
-              let route = deepLinkRouter.consumeRoute() else { return }
-        nav.show(route)
-    }
-
     private func resetToGundem() {
         nav.popToRoot()
         selectedYear = nil
@@ -114,6 +104,8 @@ struct HomeTabView: View {
                 columnSectionPicker
             } else if preferences.homeNavigationStyle == .topRail {
                 topRail
+            } else if preferences.homeNavigationStyle == .segmentedTop {
+                segmentedTop
             }
 
             if selectedTab == .todayInHistory {
@@ -204,7 +196,7 @@ struct HomeTabView: View {
             return "calendar.circle.fill"
         }
         switch tab.systemImage {
-        case "flame", "sun.max", "crown", "clock", "bell", "bookmark", "leaf", "trash":
+        case "flame", "sun.max", "crown", "clock", "bell", "bookmark", "leaf", "trash", "questionmark.folder":
             return "\(tab.systemImage).fill"
         default:
             return tab.systemImage
@@ -257,4 +249,55 @@ struct HomeTabItem: Identifiable {
     let listType: TopicListViewModel.ListType
 
     var id: String { definition.id }
+}
+
+extension HomeTabView {
+    /// Text-only tabs on one shared track, as in the official app.
+    var segmentedTop: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(tabs) { item in
+                        let isSelected = selectedTab == item.listType
+                        Button {
+                            select(item)
+                        } label: {
+                            Text(item.definition.name)
+                                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                                .foregroundColor(themeManager.current.labelColor.opacity(isSelected ? 1 : 0.65))
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 36)
+                                .background {
+                                    if isSelected {
+                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                            .fill(themeManager.current.backgroundColor)
+                                            .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
+                                    }
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .id(item.id)
+                    }
+                }
+                .padding(.horizontal, 4)
+                .background {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(themeManager.current.labelColor.opacity(0.08))
+                        .padding(.vertical, 1)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+            }
+            .background(themeManager.current.backgroundColor)
+            .onAppear { proxy.scrollTo(selectedTab.rawValue, anchor: .center) }
+            .onChange(of: selectedTab) { _ in
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    proxy.scrollTo(selectedTab.rawValue, anchor: .center)
+                }
+            }
+        }
+    }
 }

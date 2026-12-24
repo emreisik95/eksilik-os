@@ -34,6 +34,8 @@ enum SettingsSectionKind: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum SettingsItem: String, Identifiable, Hashable, Sendable {
+    case experience
+    case reading
     case theme
     case entryLayout
     case fontSize
@@ -45,6 +47,7 @@ enum SettingsItem: String, Identifiable, Hashable, Sendable {
     case offlineLibrary
     case blockedTopics
     case login
+    case notifications
     case accountPreferences
     case trackingAndBlocks
     case logout
@@ -70,7 +73,7 @@ enum SettingsPresentationPolicy {
         [
             SettingsSectionDescriptor(
                 kind: .appearance,
-                items: [.theme, .entryLayout, .fontSize, .readingFont, .filterStyle, .appIcon]
+                items: [.experience, .theme, .entryLayout, .fontSize, .readingFont, .filterStyle, .appIcon]
             ),
             SettingsSectionDescriptor(
                 kind: .home,
@@ -78,12 +81,12 @@ enum SettingsPresentationPolicy {
             ),
             SettingsSectionDescriptor(
                 kind: .content,
-                items: [.offlineLibrary, .blockedTopics]
+                items: [.reading, .offlineLibrary, .blockedTopics]
             ),
             SettingsSectionDescriptor(
                 kind: .account,
                 items: isLoggedIn
-                    ? [.accountPreferences, .trackingAndBlocks, .logout]
+                    ? [.notifications, .accountPreferences, .trackingAndBlocks, .logout]
                     : [.login]
             ),
             SettingsSectionDescriptor(

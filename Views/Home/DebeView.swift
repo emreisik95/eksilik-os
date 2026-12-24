@@ -1,10 +1,17 @@
 import SwiftUI
 
 struct DebeView: View {
-    @StateObject private var viewModel = DebeViewModel()
+    @StateObject private var viewModel: DebeViewModel
     @EnvironmentObject var themeManager: ThemeManager
     @EnvironmentObject var preferences: UserPreferences
-    var opensEntries = false
+    @Environment(\.openRoute) private var openRoute
+    @State private var galleryPresentation: ImageGalleryPresentation?
+    private let opensEntries: Bool
+
+    init(opensEntries: Bool = false, viewModel: DebeViewModel? = nil) {
+        self.opensEntries = opensEntries
+        _viewModel = StateObject(wrappedValue: viewModel ?? DebeViewModel())
+    }
 
     var body: some View {
         Group {
@@ -21,6 +28,9 @@ struct DebeView: View {
         .background(themeManager.current.backgroundColor)
         .task { await viewModel.loadDebe() }
         .refreshable { await viewModel.loadDebe() }
+        .fullScreenCover(item: $galleryPresentation) { presentation in
+            ImageLightboxView(presentation: presentation)
+        }
     }
 
     private var debeList: some View {
@@ -46,7 +56,19 @@ struct DebeView: View {
                         if !opensEntries, entry.isExpanded {
                             VStack(alignment: .leading, spacing: 8) {
                                 if let content = entry.parsedContent {
-                                    EntryTextView(attributedText: content)
+                                    EntryTextView(
+                                        attributedText: content,
+                                        onInternalLink: { link in
+                                            Route(internalLink: link).map { openRoute?($0) }
+                                        },
+                                        onImageLink: { link in
+                                            let image = ImageGalleryPresentation.position(of: link, in: entry.imageURLs)
+                                            openLightbox(images: image.imageURLs, index: image.index)
+                                        }
+                                    )
+                                    EntryImageStrip(imageURLs: entry.imageURLs) { index in
+                                        openLightbox(images: entry.imageURLs, index: index)
+                                    }
                                 } else {
                                     ProgressView()
                                         .frame(maxWidth: .infinity)
@@ -83,6 +105,10 @@ struct DebeView: View {
                 }
             }
         }
+    }
+
+    private func openLightbox(images: [String], index: Int) {
+        galleryPresentation = ImageGalleryPresentation(imageURLs: images, initialIndex: index)
     }
 
     private func titleRow(_ entry: DebeEntry, chevron: String) -> some View {

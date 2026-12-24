@@ -1,23 +1,36 @@
 import Foundation
 
+/// The start of one entry, short enough for a widget.
+struct WidgetEntryText: Codable, Equatable, Sendable {
+    let title: String
+    let text: String
+    let author: String?
+}
+
 enum WidgetFeedParser {
+    /// One page of the site's lists.
+    static let itemLimit = 50
+    private static let entryTextLimit = 900
+
+    private static let anchor = #/(?is)<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>/#
+    private static let countBadge = #/(?is)<small\b[^>]*>(.*?)</small>/#
+    private static let debeCaption = #/(?is)<span\b[^>]*class\s*=\s*["'][^"']*caption[^"']*["'][^>]*>(.*?)</span>/#
+
+    private static let pageTitle = #/(?is)<h1\b[^>]*data-title\s*=\s*"([^"]*)"/#
+    private static let entryContent = #/(?is)<div\b[^>]*class\s*=\s*["']content["'][^>]*>(.*?)</div>/#
+    private static let entryAuthor = #/(?is)<li\b[^>]*data-author\s*=\s*"([^"]*)"/#
+    private static let lineBreak = #/(?i)<br\s*/?>|</p>/#
+
     static func parseTopics(html: String) -> [WidgetFeedItem] {
         guard let listStart = html.range(of: "topic-list", options: .caseInsensitive) else {
             return []
         }
 
-        return anchorMatches(in: String(html[listStart.lowerBound...])).compactMap { link, body in
+        let list = String(html[listStart.lowerBound...])
+        let items = anchorMatches(in: list).compactMap { link, body -> WidgetFeedItem? in
             guard link.hasPrefix("/"), !link.hasPrefix("/entry/") else { return nil }
-            let metadata = firstMatch(
-                pattern: #"<small\b[^>]*>(.*?)</small>"#,
-                in: body
-            ).map(cleanText)
-            let titleBody = body.replacingOccurrences(
-                of: #"<small\b[^>]*>.*?</small>"#,
-                with: "",
-                options: [.regularExpression, .caseInsensitive]
-            )
-            let title = cleanText(titleBody)
+            let metadata = body.firstMatch(of: countBadge).map { cleanText(String($0.output.1)) }
+            let title = cleanText(body.replacing(countBadge, with: ""))
             guard !title.isEmpty else { return nil }
 
             return WidgetFeedItem(
@@ -27,19 +40,17 @@ enum WidgetFeedParser {
                 link: link
             )
         }
+        return Array(items.prefix(itemLimit))
     }
 
     static func parseDebe(html: String) -> [WidgetFeedItem] {
-        anchorMatches(in: html).compactMap { link, body in
+        let items = anchorMatches(in: html).compactMap { link, body -> WidgetFeedItem? in
             guard link.range(of: #"^/entry/\d+"#, options: .regularExpression) != nil,
-                  let caption = firstMatch(
-                    pattern: #"<span\b[^>]*class\s*=\s*[\"'][^\"']*caption[^\"']*[\"'][^>]*>(.*?)</span>"#,
-                    in: body
-                  ) else {
+                  let caption = body.firstMatch(of: debeCaption) else {
                 return nil
             }
 
-            let title = cleanText(caption)
+            let title = cleanText(String(caption.output.1))
             guard !title.isEmpty else { return nil }
             let directLink = link.components(separatedBy: "?").first ?? link
             return WidgetFeedItem(
@@ -49,46 +60,39 @@ enum WidgetFeedParser {
                 link: directLink
             )
         }
+        return Array(items.prefix(itemLimit))
+    }
+
+    /// Reads the first entry of an entry page.
+    static func parseEntry(html: String) -> WidgetEntryText? {
+        guard let list = html.range(of: "entry-item-list") else { return nil }
+        let section = html[list.lowerBound...]
+        guard let content = section.firstMatch(of: entryContent) else { return nil }
+        let text = String(content.output.1)
+            .replacing(lineBreak, with: "\n")
+            .components(separatedBy: "\n")
+            .map(cleanText)
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+        guard !text.isEmpty else { return nil }
+        return WidgetEntryText(
+            title: html.firstMatch(of: pageTitle).map { cleanText(String($0.output.1)) } ?? "",
+            text: String(text.prefix(entryTextLimit)),
+            author: section.firstMatch(of: entryAuthor).map { cleanText(String($0.output.1)) }
+        )
+    }
+
+    /// "54" and the site's short form for thousands, "1,2b".
+    static func count(_ label: String?) -> Int? {
+        guard var digits = label?.trimmingCharacters(in: .whitespaces).lowercased(), !digits.isEmpty else { return nil }
+        let isThousands = digits.hasSuffix("b")
+        if isThousands { digits.removeLast() }
+        guard isThousands else { return Int(digits.replacingOccurrences(of: ".", with: "")) }
+        return Double(digits.replacingOccurrences(of: ",", with: ".")).map { Int(($0 * 1_000).rounded()) }
     }
 
     private static func anchorMatches(in html: String) -> [(String, String)] {
-        let pattern = #"<a\b[^>]*href\s*=\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>"#
-        guard let regex = try? NSRegularExpression(
-            pattern: pattern,
-            options: [.caseInsensitive, .dotMatchesLineSeparators]
-        ) else {
-            return []
-        }
-
-        let source = html as NSString
-        return regex.matches(
-            in: html,
-            range: NSRange(location: 0, length: source.length)
-        ).prefix(20).compactMap { match in
-            guard match.numberOfRanges == 3 else { return nil }
-            return (
-                source.substring(with: match.range(at: 1)),
-                source.substring(with: match.range(at: 2))
-            )
-        }
-    }
-
-    private static func firstMatch(pattern: String, in text: String) -> String? {
-        guard let regex = try? NSRegularExpression(
-            pattern: pattern,
-            options: [.caseInsensitive, .dotMatchesLineSeparators]
-        ) else {
-            return nil
-        }
-
-        let source = text as NSString
-        guard let match = regex.firstMatch(
-            in: text,
-            range: NSRange(location: 0, length: source.length)
-        ), match.numberOfRanges > 1 else {
-            return nil
-        }
-        return source.substring(with: match.range(at: 1))
+        html.matches(of: anchor).map { (String($0.output.1), String($0.output.2)) }
     }
 
     private static func cleanText(_ value: String) -> String {

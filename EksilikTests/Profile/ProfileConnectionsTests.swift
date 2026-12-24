@@ -17,25 +17,18 @@ final class ProfileConnectionsTests: XCTestCase {
         XCTAssertEqual(profile.followingLink, "/takip/sherlockun-besinci-sezonu")
     }
 
-    func testConnectionParserReadsRealFollowListMarkupAndDeduplicatesPeople() {
-        let html = """
-        <ul id="follow-list">
-          <li data-reverse-follow="true">
-            <div class="follows-picture"><a href="/biri/altere-ses"><img src="//img.ekstat.com/profiles/altere.jpg" alt="altere ses"></a></div>
-            <a id="follows-nick" href="/biri/altere-ses">altere ses</a>
-            <a id="reverse-follow-text">seni takip ediyor</a>
-            <a id="buddy-link" class="relation-link buddy-list-link remove-relation">takip ediliyor</a>
-          </li>
-          <li>
-            <img src="//ekstat.com/img/default-profile-picture-dark.svg" alt="ottoviii">
-            <a id="follows-nick" href="/biri/ottoviii">ottoviii</a>
-            <a id="buddy-link" class="relation-link buddy-list-link">takip et</a>
-          </li>
-          <li><a id="follows-nick" href="/biri/altere-ses">altere ses</a></li>
-        </ul>
+    func testConnectionParserReadsTheSitesFollowListAndDeduplicatesPeople() throws {
+        let json = """
+        [
+          {"Id": 1, "Picture": "https://img.ekstat.com/profiles/altere.jpg", "AvatarUrl": null,
+           "Nick": {"Value": "altere ses"}, "IsBuddy": true, "IsVerified": false, "IsFollowCurrentUser": true},
+          {"Id": 2, "Picture": null, "AvatarUrl": "//ekstat.com/img/default-profile-picture-dark.svg",
+           "Nick": {"Value": "ottoviii"}, "IsBuddy": false, "IsFollowCurrentUser": false},
+          {"Id": 1, "Picture": null, "Nick": {"Value": "altere ses"}}
+        ]
         """
 
-        let people = ProfileConnectionParser.parse(html: html)
+        let people = try ProfileConnectionParser.parse(json: Data(json.utf8))
 
         XCTAssertEqual(people.map(\.username), ["altere ses", "ottoviii"])
         XCTAssertEqual(people.first?.profileLink, "/biri/altere-ses")
@@ -47,35 +40,26 @@ final class ProfileConnectionsTests: XCTestCase {
         XCTAssertNil(people.last?.avatarURL)
     }
 
-    func testConnectionParserIgnoresNavigationAndMalformedLinks() {
-        let html = """
-        <nav><a href="/biri/navigation-user">navigation user</a></nav>
-        <ul id="follow-list">
-          <li><a id="follows-nick" href="/entry/123">not a profile</a></li>
-          <li><a id="follows-nick" href="javascript:alert(1)">unsafe</a></li>
-        </ul>
-        """
-
-        XCTAssertTrue(ProfileConnectionParser.parse(html: html).isEmpty)
+    func testConnectionParserRejectsAPageThatIsNotAFollowList() {
+        XCTAssertThrowsError(try ProfileConnectionParser.parse(json: Data("<ul id='follow-list'></ul>".utf8)))
+        XCTAssertEqual(try ProfileConnectionParser.parse(json: Data("[]".utf8)), [])
     }
 
-    func testProfileConnectionEndpointKeepsServerPathOnCurrentHost() {
+    func testConnectionEndpointsAskForTheListsBehindTheProfileLinks() {
         XCTAssertEqual(
             EksiEndpoint.profileConnections(path: "/takipci/sherlockun-besinci-sezonu").path,
-            "/takipci/sherlockun-besinci-sezonu"
+            "/follower?nick=sherlockun-besinci-sezonu&pageIndex=1"
         )
         XCTAssertEqual(
-            EksiEndpoint.profileConnections(path: "takip/sherlockun-besinci-sezonu").path,
-            "/takip/sherlockun-besinci-sezonu"
+            EksiEndpoint.profileConnections(path: "takip/sherlockun-besinci-sezonu", page: 3).path,
+            "/following?nick=sherlockun-besinci-sezonu&pageIndex=3"
         )
     }
 
-    func testProfileConnectionsUseAFullDocumentRequest() {
-        XCTAssertTrue(
-            EksiEndpoint.profileConnections(
-                path: "/takipci/sherlockun-besinci-sezonu"
-            ).omitsAjaxHeader
-        )
+    func testConnectionListsAreAjaxRequests() throws {
+        let request = try EksiRouter.buildRequest(for: .profileConnections(path: "/takipci/ay"))
+        XCTAssertEqual(request.value(forHTTPHeaderField: "X-Requested-With"), "XMLHttpRequest")
+        XCTAssertEqual(request.url?.query, "nick=ay&pageIndex=1")
     }
 
     func testOnlyTheAuthenticatedUsersProfileCanUpdateTheSettingsAvatar() {

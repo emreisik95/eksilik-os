@@ -1,62 +1,53 @@
 import SwiftUI
 import UIKit
 
-@MainActor
-private final class CachedImageLoader: ObservableObject {
-    @Published var image: UIImage?
-    @Published var error: String?
-    @Published var isLoading = false
+struct CachedRemoteImage: View {
+    private enum Phase {
+        case loading
+        case loaded(UIImage)
+        case failed
+    }
+
+    private struct Request: Equatable {
+        let url: URL?
+        let attempt: Int
+    }
+
+    @State private var phase: Phase = .loading
+    @State private var attempt = 0
 
     private let url: URL?
+    private let pipeline: ImagePipeline
+    var contentMode: ContentMode
+    var showsRetry: Bool
+    var background: Color
 
-    init(rawURL: String) {
-        url = ImageURLNormalizer.normalize(rawURL)
-    }
-
-    func load(force: Bool = false) async {
-        guard force || image == nil else { return }
-        guard let url else {
-            error = ImagePipelineError.invalidURL.localizedDescription
-            return
-        }
-
-        isLoading = true
-        error = nil
-        do {
-            image = try await ImagePipeline.shared.image(for: url)
-        } catch {
-            self.error = error.localizedDescription
-        }
-        isLoading = false
-    }
-}
-
-struct CachedRemoteImage: View {
-    @StateObject private var loader: CachedImageLoader
-    var contentMode: ContentMode = .fill
-    var showsRetry = true
-
-    init(url: String, contentMode: ContentMode = .fill, showsRetry: Bool = true) {
-        _loader = StateObject(wrappedValue: CachedImageLoader(rawURL: url))
+    init(
+        url: String,
+        contentMode: ContentMode = .fill,
+        showsRetry: Bool = true,
+        background: Color = .gray.opacity(0.12),
+        pipeline: ImagePipeline = .shared
+    ) {
+        self.url = ImageURLNormalizer.normalize(url)
+        self.pipeline = pipeline
         self.contentMode = contentMode
         self.showsRetry = showsRetry
+        self.background = background
     }
 
     var body: some View {
         ZStack {
-            Color.gray.opacity(0.12)
-
-            if let image = loader.image {
+            background
+            switch phase {
+            case let .loaded(image):
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
-            } else if loader.isLoading {
-                ProgressView()
-                    .tint(.gray)
-            } else if loader.error != nil {
-                Button {
-                    Task { await loader.load(force: true) }
-                } label: {
+            case .loading:
+                ProgressView().tint(.gray)
+            case .failed:
+                Button { attempt += 1 } label: {
                     Image(systemName: showsRetry ? "arrow.clockwise" : "photo")
                         .foregroundColor(.gray)
                         .padding(10)
@@ -66,6 +57,22 @@ struct CachedRemoteImage: View {
             }
         }
         .clipped()
-        .task { await loader.load() }
+        .task(id: Request(url: url, attempt: attempt)) { await load() }
+    }
+
+    @MainActor
+    private func load() async {
+        guard !Task.isCancelled else { return }
+        guard let url else {
+            phase = .failed
+            return
+        }
+        phase = .loading
+        do {
+            let image = try await pipeline.image(for: url)
+            if !Task.isCancelled { phase = .loaded(image) }
+        } catch {
+            if !Task.isCancelled { phase = .failed }
+        }
     }
 }

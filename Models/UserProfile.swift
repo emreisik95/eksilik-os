@@ -13,6 +13,7 @@ struct UserProfile {
     let followingLink: String?
     let joinDate: String?
     var entries: [ProfileEntry]
+    var relations: [ProfileRelation]
 
     init(
         nick: String,
@@ -26,7 +27,8 @@ struct UserProfile {
         followerLink: String? = nil,
         followingLink: String? = nil,
         joinDate: String?,
-        entries: [ProfileEntry]
+        entries: [ProfileEntry],
+        relations: [ProfileRelation] = []
     ) {
         self.nick = nick
         self.avatarURL = avatarURL
@@ -40,6 +42,7 @@ struct UserProfile {
         self.followingLink = followingLink
         self.joinDate = joinDate
         self.entries = entries
+        self.relations = relations
     }
 
     struct Badge {
@@ -51,16 +54,19 @@ struct UserProfile {
         let id: String
         let topicTitle: String
         let topicLink: String
-        let contentHTML: String
+        var contentHTML: String
         let author: String
         let authorId: String
-        let date: String
+        var date: String
         var favoriteCount: Int
         var isFavorited: Bool
         var voteState: Entry.VoteState
         var isPinned: Bool
         var imageURLs: [String]
         var parsedContent: NSAttributedString?
+        var likeCount = 0
+        var canEdit = false
+        var canDelete = false
 
         static func orderedUnique(_ entries: [ProfileEntry]) -> [ProfileEntry] {
             var seen = Set<String>()

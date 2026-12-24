@@ -53,15 +53,18 @@ extension HTTPClient: MessageTransport {}
 struct MessageService: MessageSending {
     private let transport: MessageTransport
     private let observePage: (String) async -> Void
+    private let currentUsername: () async -> String?
     private let pauseBeforeRecheck: () async -> Void
 
     init(
         transport: MessageTransport = HTTPClient.shared,
         observePage: @escaping (String) async -> Void = { await SessionManager.shared.updateFromHTML($0) },
+        currentUsername: @escaping () async -> String? = { await SessionManager.shared.username },
         pauseBeforeRecheck: @escaping () async -> Void = { try? await Task.sleep(nanoseconds: 1_200_000_000) }
     ) {
         self.transport = transport
         self.observePage = observePage
+        self.currentUsername = currentUsername
         self.pauseBeforeRecheck = pauseBeforeRecheck
     }
 
@@ -77,18 +80,29 @@ struct MessageService: MessageSending {
         let html = try await transport.fetchHTML(for: .messages(page: page))
         await observePage(html)
         let threads = MessageParser.parseThreadList(html: html)
+        if threads.isEmpty, !MessageParser.isEmptyInbox(html: html) {
+            throw Self.unreadablePageError(html: html)
+        }
         let pagination = PaginationParser.parse(html: html)
         return (threads, pagination)
     }
 
-    func fetchThread(id: String, participant: String) async throws -> [Message] {
+    func fetchThread(id: String, participant: String) async throws -> MessageConversation {
         let html = try await transport.fetchHTML(for: .messageThread(id: id))
-        let currentUsername = await SessionManager.shared.username
+        let currentUsername = await currentUsername()
         await observePage(html)
-        return MessageContentParser.parse(
+        let messages = MessageContentParser.parse(
             html: html,
             currentUsername: currentUsername,
             participant: participant
+        )
+        if messages.isEmpty, !MessageContentParser.isEmptyConversation(html: html) {
+            throw Self.unreadablePageError(html: html)
+        }
+        return MessageConversation(
+            messages: messages,
+            olderThreadID: MessageContentParser.olderMessagesThreadID(html: html),
+            participantAvatarURL: MessageContentParser.participantAvatarURL(html: html)
         )
     }
 
@@ -307,5 +321,38 @@ struct MessageService: MessageSending {
             pageToken = pageToken ?? MessageSendPolicy.usableToken(auth.csrfToken)
         }
         return FormPage(form: nil, pageToken: pageToken, conversation: conversation)
+    }
+}
+
+extension MessageService {
+    /// The conversation extended with the batch of messages before it.
+    func fetchOlderMessages(
+        before conversation: MessageConversation,
+        participant: String
+    ) async throws -> MessageConversation {
+        guard let threadID = conversation.olderThreadID,
+              let oldest = conversation.messages.first else { return conversation }
+        let html = try await transport.fetchHTML(for: .olderMessages(threadID: threadID, beforeID: oldest.id))
+        guard let batch = MessageContentParser.parseOlderMessages(
+            html: html,
+            currentUsername: await currentUsername(),
+            participant: participant
+        ) else { throw Self.unreadablePageError(html: html) }
+
+        let known = Set(conversation.messages.map(\.id))
+        let older = batch.messages.filter { !known.contains($0.id) }
+        return MessageConversation(
+            messages: older + conversation.messages,
+            olderThreadID: batch.hasMore && !older.isEmpty ? threadID : nil,
+            participantAvatarURL: conversation.participantAvatarURL
+        )
+    }
+}
+
+private extension MessageService {
+    /// A page without the expected markup must not pass for an empty one.
+    static func unreadablePageError(html: String) -> NetworkError {
+        let auth = AuthParser.parseAuthState(html: html)
+        return !auth.isIndeterminate && !auth.isLoggedIn ? .unauthorized : .decodingFailed
     }
 }

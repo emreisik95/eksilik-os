@@ -6,13 +6,24 @@ struct RootView: View {
     @StateObject private var blockedStore = BlockedTopicStore()
     @StateObject private var preferences = UserPreferences()
     @StateObject private var deepLinkRouter = DeepLinkRouter()
+    /// Lives above the content, so a link that starts the app is already on the
+    /// path when the home screen is built.
+    @StateObject private var homeNavigation = NavigationCoordinator()
+    @ObservedObject private var onboarding = OnboardingState.shared
     @State private var isReady = false
     @State private var didFail = false
 
     var body: some View {
         ZStack {
-            if isReady {
-                ContentView()
+            if isReady, onboarding.isPending {
+                OnboardingView {
+                    withAnimation { onboarding.finish() }
+                }
+                .transition(.opacity)
+            }
+
+            if isReady, !onboarding.isPending {
+                ContentView(homeNavigation: homeNavigation)
                     .transition(.opacity)
                     .overlay(alignment: .top) {
                         if didFail {
@@ -75,8 +86,19 @@ struct RootView: View {
         .environmentObject(preferences)
         .environmentObject(deepLinkRouter)
         .preferredColorScheme(themeManager.current.colorScheme)
-        .onOpenURL { deepLinkRouter.handle($0) }
+        .sharingWithWidgets(themeManager.current)
+        .onOpenURL { open($0) }
+        .onReceive(QuickActionCenter.shared.$pendingURL.receive(on: RunLoop.main)) { _ in
+            if let url = QuickActionCenter.shared.consume() { open(url) }
+        }
         .task { await bootstrapWithOfflineFallback() }
+    }
+
+    private func open(_ url: URL) {
+        deepLinkRouter.handle(url)
+        if let route = deepLinkRouter.consumeRoute() {
+            homeNavigation.show(route)
+        }
     }
 
     private func bootstrapWithOfflineFallback() async {

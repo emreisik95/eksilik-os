@@ -13,6 +13,13 @@ struct EntryComposeView: View {
         _viewModel = StateObject(wrappedValue: EntryComposeViewModel(topicLink: topicLink))
     }
 
+    init(editing entryID: String) {
+        _viewModel = StateObject(wrappedValue: EntryComposeViewModel(editing: entryID))
+    }
+
+    /// An entry being edited has nothing to type into until its text arrives.
+    private var isEditorReady: Bool { !viewModel.isEditing || viewModel.isFormReady }
+
     var body: some View {
         VStack(spacing: 0) {
             composeStatus
@@ -42,11 +49,13 @@ struct EntryComposeView: View {
 
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
-                    Text(viewModel.topicTitle.isEmpty ? "entry yaz" : viewModel.topicTitle)
+                    Text(viewModel.topicTitle.isEmpty
+                        ? (viewModel.isEditing ? "entry düzenle" : "entry yaz")
+                        : viewModel.topicTitle)
                         .font(.subheadline.bold())
                         .foregroundColor(themeManager.current.labelColor)
                         .lineLimit(1)
-                    Text("yeni entry")
+                    Text(viewModel.isEditing ? "entry düzenle" : "yeni entry")
                         .font(.caption2)
                         .foregroundColor(themeManager.current.dateColor)
                 }
@@ -65,7 +74,7 @@ struct EntryComposeView: View {
                             ProgressView()
                                 .controlSize(.small)
                         } else {
-                            Text(L10n.Entry.send)
+                            Text(viewModel.isEditing ? "kaydet" : L10n.Entry.send)
                                 .font(.subheadline.bold())
                         }
                     }
@@ -97,7 +106,7 @@ struct EntryComposeView: View {
         ) {
             if !viewModel.isFormReady {
                 Button("tekrar dene") {
-                    Task { await viewModel.loadForm() }
+                    Task { await loadForm() }
                 }
             }
             Button("tamam", role: .cancel) { }
@@ -105,10 +114,19 @@ struct EntryComposeView: View {
             Text(viewModel.error ?? "bilinmeyen hata")
         }
         .task {
-            selection = NSRange(location: (viewModel.content as NSString).length, length: 0)
-            editorIsFirstResponder = true
-            await viewModel.loadForm()
+            if !viewModel.isEditing { beginTyping() }
+            await loadForm()
         }
+    }
+
+    private func beginTyping() {
+        selection = NSRange(location: (viewModel.content as NSString).length, length: 0)
+        editorIsFirstResponder = true
+    }
+
+    private func loadForm() async {
+        await viewModel.loadForm()
+        if viewModel.isEditing && viewModel.isFormReady { beginTyping() }
     }
 
     private var composeStatus: some View {
@@ -117,7 +135,7 @@ struct EntryComposeView: View {
                 if viewModel.isLoadingForm {
                     ProgressView()
                         .controlSize(.small)
-                    Text("başlık hazırlanıyor")
+                    Text(viewModel.isEditing ? "entry getiriliyor" : "başlık hazırlanıyor")
                 } else if viewModel.isFormReady {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundColor(themeManager.current.accentColor)
@@ -132,6 +150,16 @@ struct EntryComposeView: View {
 
             Spacer()
 
+            if viewModel.canRevert {
+                Button("aslına dön") {
+                    viewModel.revert()
+                    beginTyping()
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundColor(themeManager.current.accentColor)
+                .frame(minHeight: 36)
+            }
+
             Text("\((viewModel.content as NSString).length) karakter")
                 .font(.caption.monospacedDigit())
                 .foregroundColor(themeManager.current.dateColor)
@@ -141,7 +169,7 @@ struct EntryComposeView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard !viewModel.isFormReady, !viewModel.isLoadingForm else { return }
-            Task { await viewModel.loadForm() }
+            Task { await loadForm() }
         }
     }
 
@@ -157,8 +185,9 @@ struct EntryComposeView: View {
                 textColor: UIColor(themeManager.current.entryTextColor),
                 tintColor: UIColor(themeManager.current.accentColor)
             )
+            .allowsHitTesting(isEditorReady)
 
-            if viewModel.content.isEmpty {
+            if viewModel.content.isEmpty && isEditorReady {
                 Text("aklındakini yaz...")
                     .font(.body)
                     .foregroundColor(themeManager.current.dateColor.opacity(0.8))
@@ -196,6 +225,7 @@ struct EntryComposeView: View {
                         .contentShape(Rectangle())
                     }
                     .foregroundColor(themeManager.current.accentColor)
+                    .disabled(!isEditorReady)
                     .accessibilityLabel(kind.title)
                 }
             }
@@ -320,6 +350,7 @@ private struct EntryFormatPromptSheet: View {
             }
 
             TextField(kind.placeholder, text: $value, axis: .vertical)
+                .accessibilityIdentifier("entry.format.input")
                 .focused($isFocused)
                 .textInputAutocapitalization(kind == .link ? .never : .sentences)
                 .autocorrectionDisabled(kind == .link)
@@ -349,86 +380,5 @@ private struct EntryFormatPromptSheet: View {
     private func submit() {
         guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         onInsert(value)
-    }
-}
-
-private struct ComposeTextEditor: UIViewRepresentable {
-    @Binding var text: String
-    @Binding var selection: NSRange
-    @Binding var isFirstResponder: Bool
-    let textColor: UIColor
-    let tintColor: UIColor
-
-    func makeUIView(context: Context) -> UITextView {
-        let textView = UITextView()
-        textView.delegate = context.coordinator
-        textView.backgroundColor = .clear
-        textView.font = .preferredFont(forTextStyle: .body)
-        textView.adjustsFontForContentSizeCategory = true
-        textView.textContainerInset = UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
-        textView.textContainer.lineFragmentPadding = 0
-        textView.keyboardDismissMode = .interactive
-        textView.alwaysBounceVertical = true
-        textView.text = text
-        textView.selectedRange = selection
-        textView.textColor = textColor
-        textView.tintColor = tintColor
-        return textView
-    }
-
-    func updateUIView(_ textView: UITextView, context: Context) {
-        context.coordinator.parent = self
-        textView.textColor = textColor
-        textView.tintColor = tintColor
-
-        if textView.text != text {
-            textView.text = text
-        }
-
-        let length = (text as NSString).length
-        let location = min(max(selection.location, 0), length)
-        let safeSelection = NSRange(
-            location: location,
-            length: min(max(selection.length, 0), length - location)
-        )
-        if textView.selectedRange != safeSelection {
-            textView.selectedRange = safeSelection
-        }
-
-        if isFirstResponder, !textView.isFirstResponder {
-            DispatchQueue.main.async { textView.becomeFirstResponder() }
-        } else if !isFirstResponder, textView.isFirstResponder {
-            textView.resignFirstResponder()
-        }
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(parent: self)
-    }
-
-    final class Coordinator: NSObject, UITextViewDelegate {
-        var parent: ComposeTextEditor
-
-        init(parent: ComposeTextEditor) {
-            self.parent = parent
-        }
-
-        func textViewDidChange(_ textView: UITextView) {
-            parent.text = textView.text
-            parent.selection = textView.selectedRange
-        }
-
-        func textViewDidChangeSelection(_ textView: UITextView) {
-            guard parent.selection != textView.selectedRange else { return }
-            parent.selection = textView.selectedRange
-        }
-
-        func textViewDidBeginEditing(_ textView: UITextView) {
-            parent.isFirstResponder = true
-        }
-
-        func textViewDidEndEditing(_ textView: UITextView) {
-            parent.isFirstResponder = false
-        }
     }
 }

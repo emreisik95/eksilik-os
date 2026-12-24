@@ -108,6 +108,8 @@ struct OfflineEntry: Identifiable, Codable, Hashable, Sendable {
     let authorAvatarURL: String?
     let date: String
     let favoriteCount: Int
+    /// Missing in downloads made before the site showed like counts.
+    let likeCount: Int?
     let imageURLs: [String]
 
     init(
@@ -118,6 +120,7 @@ struct OfflineEntry: Identifiable, Codable, Hashable, Sendable {
         authorAvatarURL: String?,
         date: String,
         favoriteCount: Int,
+        likeCount: Int? = nil,
         imageURLs: [String]
     ) {
         self.id = id
@@ -127,6 +130,7 @@ struct OfflineEntry: Identifiable, Codable, Hashable, Sendable {
         self.authorAvatarURL = authorAvatarURL
         self.date = date
         self.favoriteCount = favoriteCount
+        self.likeCount = likeCount
         self.imageURLs = ImageURLNormalizer.normalizeStrings(imageURLs)
     }
 
@@ -139,6 +143,7 @@ struct OfflineEntry: Identifiable, Codable, Hashable, Sendable {
             authorAvatarURL: entry.author.avatarURL,
             date: entry.date,
             favoriteCount: entry.favoriteCount,
+            likeCount: entry.likeCount,
             imageURLs: entry.imageURLs
         )
     }

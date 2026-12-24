@@ -8,12 +8,14 @@ final class AppIconPresentationPolicyTests: XCTestCase {
 
         XCTAssertEqual(choices.first?.title, "oldschool")
         XCTAssertNil(choices.first?.iconName)
-        XCTAssertEqual(choices.first?.imageName, "AppIcon")
+        XCTAssertEqual(choices.first?.imageName, "AppIconPreview")
         XCTAssertEqual(
             choices.map(\.title),
             [
                 "oldschool", "kağıt", "sözlük", "noir", "terminal", "neon", "aurora", "boğaz",
                 "orman", "limon", "kahve", "altın", "kil", "8-bit", "ornament",
+                "çini", "nazar", "çay", "simit", "turşu", "kedi", "plak", "kaset",
+                "origami", "bauhaus", "uzay", "cam",
             ]
         )
     }
@@ -54,6 +56,12 @@ final class AppIconPresentationPolicyTests: XCTestCase {
                 )
             }
             XCTAssertNotNil(UIImage(named: choice.imageName), "\(choice.imageName) preview should load")
+        }
+    }
+
+    func testEveryChoiceIncludingThePrimaryIconHasAVisiblePreview() {
+        for choice in AppIconPresentationPolicy.choices {
+            XCTAssertNotNil(UIImage(named: choice.imageName), "\(choice.title) would show an empty card")
         }
     }
 

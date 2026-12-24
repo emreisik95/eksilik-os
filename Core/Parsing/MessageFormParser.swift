@@ -28,13 +28,21 @@ struct MessageForm: Equatable {
 
     var hasComposer: Bool { messageFieldName != nil }
 
+    /// New messages and replies can share the `/mesaj/yolla` action; the inbox
+    /// composer is told apart by its id.
+    private var isInboxComposer: Bool {
+        threadID == nil && id?.lowercased() == "msg-send-form"
+    }
+
     var isReplyForm: Bool {
-        threadID != nil || action?.lowercased().contains("/mesaj/yolla") == true
+        guard !isInboxComposer else { return false }
+        return threadID != nil || action?.lowercased().contains("/mesaj/yolla") == true
     }
 
     var isNewMessageForm: Bool {
         guard !isReplyForm else { return false }
-        return id?.lowercased().hasPrefix("message-send-form") == true
+        return isInboxComposer
+            || id?.lowercased().hasPrefix("message-send-form") == true
             || action?.lowercased().contains("/mesaj/sendajax") == true
     }
 }
@@ -52,6 +60,7 @@ enum MessageFormParser {
             let id = form["id"]?.trimmingCharacters(in: .whitespacesAndNewlines)
             let action = form["action"]?.trimmingCharacters(in: .whitespacesAndNewlines)
             let isMessageForm = id?.lowercased().hasPrefix("message") == true
+                || id?.lowercased() == "msg-send-form"
                 || action?.lowercased().contains("/mesaj") == true
             guard isMessageForm else { return nil }
 

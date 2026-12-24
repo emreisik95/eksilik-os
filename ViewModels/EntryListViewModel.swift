@@ -8,22 +8,53 @@ final class EntryListViewModel: ObservableObject {
     @Published var pagination: Pagination = .empty
     @Published var isLoading = false
     @Published var error: String?
+    /// A failed change to one entry, which must not replace the loaded list.
+    @Published var actionError: String?
     @Published var showAllLinks: [(text: String, link: String)] = []
     @Published var activeFilter: EntryFilter = .none
     @Published var isTracked = false
+    @Published private(set) var isLoadingNextPage = false
+    @Published private(set) var nextPageFailed = false
+    @Published private(set) var resumePage: Int?
+    /// First page of what is on screen. Unlike `pagination.currentPage`, it
+    /// stays put while further pages are appended.
+    @Published private(set) var firstLoadedPage = 1
+    /// Changes with every explicit page jump, so the list starts at the top
+    /// even when it returns to the page it began with.
+    @Published private(set) var pageJumpCount = 0
+    /// Pages appended by continuous scrolling, keyed by their first entry.
+    @Published private(set) var appendedPageStarts: [String: Int] = [:]
 
-    private let entryService = EntryService()
+    private let entryService: EntryService
     var topicLink: String { currentRequest.settingPage(nil).pathAndQuery }
     var offlineRequest: TopicRequest { currentRequest.settingPage(nil) }
     var offlineTotalPages: Int { max(1, pagination.totalPages) }
+    var shareURL: URL? { currentRequest.shareURL }
+    var canLoadCreator: Bool { !topicId.isEmpty }
     private var currentRequest: TopicRequest
+    private let isSingleEntry: Bool
     private var topicId = ""
     private var loadGeneration = UUID()
+    private let history: ReadingHistoryStore
+    private let experience: ReadingExperienceStore
 
-    init(link: String) {
+    init(
+        link: String,
+        entryService: EntryService = EntryService(),
+        history: ReadingHistoryStore = .shared,
+        experience: ReadingExperienceStore = .shared
+    ) {
+        self.entryService = entryService
+        self.history = history
+        self.experience = experience
         let request = TopicRequest(link: link)
         self.currentRequest = request
+        self.isSingleEntry = request.path.hasPrefix("entry/")
         self.activeFilter = request.entryFilter
+    }
+
+    func loadTopicCreator() async throws -> TopicCreator {
+        try await entryService.fetchTopicCreator(topicID: topicId)
     }
 
     /// Apply a filter and reload entries
@@ -60,6 +91,7 @@ final class EntryListViewModel: ObservableObject {
             }
             showAllLinks = page.showAllLinks
             entries = preParseEntries(page.entries)
+            didReplaceEntries(isExplicitPageChange: false)
             prefetchImages()
         } catch {
             guard loadGeneration == generation else { return }
@@ -91,6 +123,7 @@ final class EntryListViewModel: ObservableObject {
             }
             showAllLinks = result.showAllLinks
             entries = preParseEntries(result.entries)
+            didReplaceEntries(isExplicitPageChange: true)
             prefetchImages()
         } catch {
             guard loadGeneration == generation else { return }
@@ -127,35 +160,37 @@ final class EntryListViewModel: ObservableObject {
     }
 
     func toggleFavorite(for entry: Entry) async {
-        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
-
+        guard let current = entries.first(where: { $0.id == entry.id }) else { return }
+        let target = !current.isFavorited
         do {
-            if entries[index].isFavorited {
-                try await entryService.unfavorite(entryId: entry.id)
-                entries[index].isFavorited = false
-                entries[index].favoriteCount -= 1
-            } else {
+            if target {
                 try await entryService.favorite(entryId: entry.id)
-                entries[index].isFavorited = true
-                entries[index].favoriteCount += 1
+            } else {
+                try await entryService.unfavorite(entryId: entry.id)
             }
+            guard let index = entries.firstIndex(where: { $0.id == entry.id }),
+                  entries[index].isFavorited != target else { return }
+            entries[index].isFavorited = target
+            entries[index].favoriteCount += target ? 1 : -1
         } catch {
             self.error = error.localizedDescription
         }
     }
 
     func vote(for entry: Entry, rate: Int) async {
-        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
-
-        let currentState = entries[index].voteState
+        guard let current = entries.first(where: { $0.id == entry.id }) else { return }
+        let requested: Entry.VoteState = rate == 1 ? .upvoted : .downvoted
+        let remove = (rate == 1 || rate == -1) && current.voteState == requested
         do {
-            if (rate == 1 && currentState == .upvoted) || (rate == -1 && currentState == .downvoted) {
+            if remove {
                 try await entryService.removeVote(entryId: entry.id, rate: rate)
-                entries[index].voteState = .none
             } else {
                 try await entryService.vote(entryId: entry.id, rate: rate)
-                entries[index].voteState = rate == 1 ? .upvoted : .downvoted
             }
+            guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+            let next: Entry.VoteState = remove ? .none : requested
+            entries[index].likeCount = max(0, entries[index].likeCount + entries[index].voteState.likeDelta(to: next))
+            entries[index].voteState = next
         } catch {
             self.error = error.localizedDescription
         }
@@ -176,12 +211,103 @@ final class EntryListViewModel: ObservableObject {
         }
     }
 
+    /// Shows an entry as it reads now, after an edit elsewhere in the app.
+    func refreshEntry(id: String) async {
+        guard entries.contains(where: { $0.id == id }) else { return }
+        do {
+            let fresh = preParseEntries([try await entryService.fetchEntry(id: id)])
+            guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+            entries[index] = fresh[0]
+        } catch {
+            actionError = error.localizedDescription
+        }
+    }
+
     func deleteEntry(id: String) async {
         do {
             try await entryService.deleteEntry(id: id)
             entries.removeAll { $0.id == id }
         } catch {
-            self.error = error.localizedDescription
+            actionError = error.localizedDescription
         }
+    }
+}
+
+// MARK: - Continuous scrolling and reading position
+
+extension EntryListViewModel {
+    func loadNextPage() async {
+        guard pagination.hasNextPage, !isLoading, !isLoadingNextPage else { return }
+        let generation = loadGeneration
+        let page = pagination.currentPage + 1
+        isLoadingNextPage = true
+        nextPageFailed = false
+        defer { isLoadingNextPage = false }
+
+        do {
+            let result = try await entryService.fetchEntriesAtPage(request: currentRequest, page: page)
+            guard loadGeneration == generation else { return }
+            // New entries can push old ones onto the next page meanwhile.
+            let known = Set(entries.map(\.id))
+            let added = preParseEntries(result.entries.filter { !known.contains($0.id) })
+            if let first = added.first { appendedPageStarts[first.id] = page }
+            entries += added
+            // Advance even if the server repeats a page, or the footer would
+            // request the same one forever.
+            pagination = Pagination(
+                currentPage: page,
+                totalPages: max(page, result.pagination.totalPages)
+            )
+            // Scrolling as far as the offered page answers the offer.
+            if let offered = resumePage, page >= offered { resumePage = nil }
+            recordPosition()
+            prefetchImages()
+        } catch {
+            guard loadGeneration == generation else { return }
+            nextPageFailed = true
+        }
+    }
+
+    func resumeReading() async {
+        guard let page = resumePage else { return }
+        await goToPage(page)
+    }
+
+    func dismissResume() {
+        resumePage = nil
+        recordPosition()
+    }
+
+    private func didReplaceEntries(isExplicitPageChange: Bool) {
+        firstLoadedPage = pagination.currentPage
+        appendedPageStarts = [:]
+        nextPageFailed = false
+        resumePage = nil
+        if isExplicitPageChange { pageJumpCount += 1 }
+        guard let context = readingContext else { return }
+        if !isExplicitPageChange, experience.offersResume {
+            resumePage = history.resumePage(
+                in: context,
+                currentPage: pagination.currentPage,
+                totalPages: pagination.totalPages
+            )
+        }
+        // An unanswered offer must survive leaving the topic, so the saved
+        // page is only replaced once the reader moves on.
+        if resumePage == nil {
+            recordPosition()
+        } else {
+            history.markRead(topicID: context.topicID)
+        }
+    }
+
+    private func recordPosition() {
+        guard resumePage == nil, let context = readingContext else { return }
+        history.recordPosition(page: pagination.currentPage, in: context)
+    }
+
+    /// Nil for single-entry links, which say nothing about reading the topic.
+    private var readingContext: ReadingContext? {
+        isSingleEntry ? nil : ReadingContext(request: currentRequest)
     }
 }

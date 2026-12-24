@@ -39,16 +39,16 @@ enum L10n {
         static let shareLink = "linki paylaş"
         static let shareScreenshot = "ekran görüntüsü olarak paylaş"
         static let copyEntry = "entry'i kopyala"
+        static let copyNumber = "entry numarasını kopyala"
+        static let openSeyler = "ekşi şeyler'de oku"
         static let sendMessage = "mesaj gönder"
         static let modlog = "modlog"
         static let blockAuthor = "yazarı engelle"
         static let reportEntry = "entry'yi bildir"
-        static let whoFavorited = "favorileyenler"
+        static let edit = "düzelt"
+        static let delete = "sil"
+        static let deleteQuestion = "entry silinsin mi?"
         static let cancel = "vazgeç"
-        static let favorites = "favorileyenler"
-        static func favoriteUsers(id: String) -> String {
-            "#\(id) numaralı entry'yi favorileyenler"
-        }
         static func watermark(id: String) -> String {
             "ek$ilik - #\(id)"
         }
@@ -94,6 +94,7 @@ enum L10n {
         static let recipientPlaceholder = "yazar adı"
         static let sendFailed = "mesaj gönderilemedi"
         static let openConversation = "konuşmayı aç"
+        static let loadOlder = "daha eski mesajları yükle"
     }
 
     // MARK: - Settings

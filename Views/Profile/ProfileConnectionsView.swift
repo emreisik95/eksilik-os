@@ -8,6 +8,10 @@ struct ProfileConnectionsView: View {
         _viewModel = StateObject(wrappedValue: ProfileConnectionsViewModel(path: path, title: title))
     }
 
+    init(viewModel: ProfileConnectionsViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
+
     var body: some View {
         ZStack {
             themeManager.current.backgroundColor.ignoresSafeArea()
@@ -38,11 +42,29 @@ struct ProfileConnectionsView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if viewModel.hasMore { moreRow }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
         }
         .refreshable { await viewModel.load(force: true) }
+    }
+
+    @ViewBuilder
+    private var moreRow: some View {
+        if let error = viewModel.error {
+            Button("\(error) · tekrar dene") {
+                Task { await viewModel.loadMore() }
+            }
+            .font(.footnote)
+            .foregroundColor(themeManager.current.accentColor)
+            .frame(minHeight: 44)
+        } else {
+            ProgressView()
+                .frame(minHeight: 44)
+                .task { await viewModel.loadMore() }
+                .id("\(viewModel.revision)-\(viewModel.people.count)")
+        }
     }
 
     private func connectionRow(_ person: ProfileConnection) -> some View {

@@ -62,10 +62,16 @@ final class InternalLinkPolicyTests: XCTestCase {
         coordinator.show(anotherEntry)
 
         XCTAssertEqual(coordinator.path, NavigationPath([anotherEntry]))
+        coordinator.push(.profile(username: "okur"))
+        coordinator.pop()
+        XCTAssertEqual(coordinator.path, NavigationPath([anotherEntry]))
+        coordinator.popToRoot()
+        coordinator.pop()
+        XCTAssertTrue(coordinator.path.isEmpty)
     }
 
     @MainActor
-    func testEntryRowRoutesAuthorAndBkzThroughTheOwningStack() async {
+    func testEntryRowRoutesAuthorsTopicsAndEntriesThroughTheOwningStack() async {
         let author = Author(id: "42", nick: "ornek yazar")
         let entry = Entry(
             id: "123",
@@ -91,11 +97,17 @@ final class InternalLinkPolicyTests: XCTestCase {
 
         row.openAuthor()
         await row.openInternalLink("/?q=swift+ios")
+        await row.openInternalLink("/g%C3%BCndem--123?a=nice")
+        await row.openInternalLink("/biri/ba%C5%9Fka%20yazar")
+        await row.openInternalLink("/entry/424242")
         await row.openInternalLink("https://example.com/entry/123")
 
         XCTAssertEqual(routes, [
             .profile(username: "ornek yazar"),
             .entryList(link: "?q=swift%20ios", title: "swift ios"),
+            .entryList(link: "gündem--123?a=nice", title: ""),
+            .profile(username: "başka yazar"),
+            .entryById(id: "424242"),
         ])
     }
 }

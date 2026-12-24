@@ -37,8 +37,10 @@ struct RouteNavigationStack<Content: View>: View {
         NavigationStack(path: $coordinator.path) {
             content.navigationDestination(for: Route.self) { route in
                 destinationView(for: route, onNavigate: onNavigate)
+                    .id(route)
             }
         }
+        .environment(\.openRoute, onNavigate)
     }
 }
 
@@ -77,6 +79,7 @@ struct RouteNavigationSplitView<Sidebar: View, Detail: View>: View {
         let widths = SidebarColumnWidths(availableWidth: availableWidth)
         return sidebar()
             .environment(\.openSidebarRoute, coordinator.show)
+            .environment(\.openRoute, coordinator.show)
             .navigationSplitViewColumnWidth(min: widths.minimum, ideal: widths.ideal, max: widths.maximum)
     }
 

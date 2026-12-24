@@ -9,5 +9,6 @@ struct DebeEntry: Identifiable {
     var contentHTML: String?
     var authorNick: String?
     var date: String?
+    var imageURLs: [String] = []
     var parsedContent: NSAttributedString?
 }

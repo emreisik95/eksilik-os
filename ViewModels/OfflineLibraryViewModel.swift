@@ -20,11 +20,25 @@ final class OfflineLibraryViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var error: String?
 
-    private let store = OfflineTopicStore.shared
-    private let seylerStore = OfflineSeylerStore.shared
-    private let manager = OfflineDownloadManager.shared
+    private let store: OfflineTopicStore
+    private let seylerStore: OfflineSeylerStore
+    private let manager: OfflineDownloadManager
+
+    init(
+        store: OfflineTopicStore = .shared,
+        seylerStore: OfflineSeylerStore = .shared,
+        manager: OfflineDownloadManager = .shared
+    ) {
+        self.store = store
+        self.seylerStore = seylerStore
+        self.manager = manager
+    }
+
+    private var reloadGeneration = 0
 
     func load() async {
+        reloadGeneration += 1
+        let generation = reloadGeneration
         isLoading = true
         error = nil
         do {
@@ -36,8 +50,6 @@ final class OfflineLibraryViewModel: ObservableObject {
                     storageSize: await store.storageSize(topicID: topic.id)
                 ))
             }
-            items = loaded
-
             let articles = try await seylerStore.listArticles()
             var loadedArticles: [OfflineSeylerLibraryItem] = []
             for article in articles {
@@ -46,8 +58,11 @@ final class OfflineLibraryViewModel: ObservableObject {
                     storageSize: await seylerStore.storageSize(articleID: article.id)
                 ))
             }
+            guard generation == reloadGeneration else { return }
+            items = loaded
             seylerItems = loadedArticles
         } catch {
+            guard generation == reloadGeneration else { return }
             self.error = error.localizedDescription
         }
         isLoading = false

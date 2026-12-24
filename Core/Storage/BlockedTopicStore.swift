@@ -43,8 +43,11 @@ final class BlockedTopicStore: ObservableObject {
     private static let rulesKey = "blockedTopicRules"
     private static let legacyKey = "blockedTopics"
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: Self.rulesKey),
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.rulesKey),
            let decoded = try? JSONDecoder().decode([FilterRule].self, from: data) {
             rules = decoded
         } else {
@@ -93,14 +96,14 @@ final class BlockedTopicStore: ObservableObject {
 
     private func persistRules() {
         guard let data = try? JSONEncoder().encode(rules) else { return }
-        UserDefaults.standard.set(data, forKey: Self.rulesKey)
+        defaults.set(data, forKey: Self.rulesKey)
     }
 
     /// Migrate old [String] blocked list to .exact rules on first launch.
     private func migrateLegacyBlockedTopics() {
-        guard let legacy = UserDefaults.standard.stringArray(forKey: Self.legacyKey), !legacy.isEmpty else { return }
+        guard let legacy = defaults.stringArray(forKey: Self.legacyKey), !legacy.isEmpty else { return }
         let migrated = legacy.map { FilterRule(id: UUID(), pattern: $0, type: .exact, isEnabled: true) }
         rules = migrated
-        UserDefaults.standard.removeObject(forKey: Self.legacyKey)
+        defaults.removeObject(forKey: Self.legacyKey)
     }
 }

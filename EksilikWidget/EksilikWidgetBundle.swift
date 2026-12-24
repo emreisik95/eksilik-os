@@ -5,6 +5,13 @@ import SwiftUI
 struct EksilikWidgetBundle: WidgetBundle {
     var body: some Widget {
         EksilikWidget()
+        EksilikTabsWidget()
+        EksilikDebeWidget()
+        EksilikHistoryWidget()
+        EksilikRandomWidget()
+        EksilikReadingListWidget()
+        EksilikPulseWidget()
+        EksilikLockWidget()
         EksilikQuickAccessWidget()
     }
 }

@@ -187,7 +187,7 @@ final class UserPreferencesTests: XCTestCase {
         preferences.visibleHomeTabs = ["today", "popular"]
 
         let restored = UserPreferences(defaults: defaults)
-        XCTAssertEqual(restored.homeTabOrder, customized)
+        XCTAssertEqual(restored.homeTabOrder, customized + ["basiboslar"])
         XCTAssertEqual(restored.visibleHomeTabs, ["today", "popular"])
     }
 }

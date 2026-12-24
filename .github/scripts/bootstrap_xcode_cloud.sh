@@ -25,19 +25,30 @@ fi
     exit 1
 }
 
-"$xcodegen_binary" generate \
-    --spec "$repo_root/project.yml" \
-    --project "$repo_root"
-
-[[ -f "$repo_root/EksilikApp.xcodeproj/project.pbxproj" ]] || {
-    echo "Xcode Cloud bootstrap failed: generated project is missing" >&2
-    exit 1
-}
-
 project_package_lock="$repo_root/EksilikApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 [[ -f "$project_package_lock" ]] || {
     echo "Xcode Cloud bootstrap failed: project Package.resolved is missing" >&2
     exit 1
 }
 
-echo "Xcode Cloud project generated with verified XcodeGen 2.46.0"
+saved_lock=$(mktemp "${TMPDIR:-/tmp}/eksilik-cloud-lock.XXXXXXXX")
+cp "$project_package_lock" "$saved_lock"
+restore_package_lock() {
+    if ! cmp -s "$saved_lock" "$project_package_lock"; then
+        mkdir -p "$(dirname "$project_package_lock")"
+        cp "$saved_lock" "$project_package_lock"
+    fi
+    rm -f "$saved_lock"
+}
+trap restore_package_lock EXIT
+
+"$xcodegen_binary" generate \
+    --spec "$repo_root/project.yml" \
+    --project "$repo_root"
+
+[[ -s "$repo_root/EksilikApp.xcodeproj/project.pbxproj" ]] || {
+    echo "Xcode Cloud bootstrap failed: generated project is missing" >&2
+    exit 1
+}
+
+echo "Xcode Cloud project generated"

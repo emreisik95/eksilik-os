@@ -18,9 +18,9 @@ final class SettingsPresentationPolicyTests: XCTestCase {
         XCTAssertEqual(
             items,
             [
-                .theme, .entryLayout, .fontSize, .readingFont, .filterStyle, .appIcon,
+                .experience, .theme, .entryLayout, .fontSize, .readingFont, .filterStyle, .appIcon,
                 .homeNavigation, .homeTabs,
-                .offlineLibrary, .blockedTopics,
+                .reading, .offlineLibrary, .blockedTopics,
                 .login,
                 .feedback, .privacyPolicy, .support,
                 .server,
@@ -44,7 +44,7 @@ final class SettingsPresentationPolicyTests: XCTestCase {
             .first(where: { $0.kind == .account })
 
         XCTAssertEqual(signedOut?.items, [.login])
-        XCTAssertEqual(signedIn?.items, [.accountPreferences, .trackingAndBlocks, .logout])
+        XCTAssertEqual(signedIn?.items, [.notifications, .accountPreferences, .trackingAndBlocks, .logout])
     }
 
     func testFontAdjustmentClampsToSupportedRange() {

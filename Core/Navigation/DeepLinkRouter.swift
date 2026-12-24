@@ -19,33 +19,56 @@ final class DeepLinkRouter: ObservableObject {
     /// Handles eksilik:// deep links from the widget
     /// Format: eksilik://topic?link=/slug--id
     func handle(_ url: URL) {
-        guard url.scheme == "eksilik" else { return }
+        guard url.scheme?.lowercased() == "eksilik" else { return }
 
-        switch url.host {
-        case "topic":
-            if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-               let link = components.queryItems?.first(where: { $0.name == "link" })?.value {
-                let decoded = link.removingPercentEncoding ?? link
-                open(.entryList(link: decoded, title: ""))
-            }
-        case "entry":
-            if let id = url.pathComponents.last, !id.isEmpty {
-                open(.entryById(id: id))
-            }
-        case "feed":
-            let supportedSources = Set(["gundem", "bugun", "takip", "debe"])
-            if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-               let source = components.queryItems?.first(where: { $0.name == "source" })?.value,
-               supportedSources.contains(source) {
-                open(.topicFeed(source: source))
-            }
-        case "profile":
-            if let username = url.pathComponents.last, !username.isEmpty {
-                open(.profile(username: username))
-            }
-        default:
-            break
+        if url.host?.lowercased() == "events" {
+            selectMainTab(.events)
+        } else if let route = Self.route(for: url) {
+            open(route)
         }
+    }
+
+    private static func route(for url: URL) -> Route? {
+        switch url.host?.lowercased() {
+        case "topic":
+            return query("link", in: url).map { .entryList(link: $0, title: "") }
+        case "entry":
+            guard let id = onlyPathComponent(of: url),
+                  id.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+            return .entryById(id: id)
+        case "feed":
+            guard let source = query("source", in: url),
+                  ["gundem", "bugun", "takip", "debe"].contains(source) else { return nil }
+            return .topicFeed(source: source)
+        case "profile":
+            return onlyPathComponent(of: url).map { .profile(username: $0) }
+        case "messages":
+            return .messageList
+        case "offline":
+            return offlineRoute(for: url)
+        default:
+            return nil
+        }
+    }
+
+    private static func offlineRoute(for url: URL) -> Route? {
+        guard url.pathComponents.count > 1 else { return .offlineLibrary }
+        guard let id = onlyPathComponent(of: url), id.allSatisfy(\.isHexDigit) else { return nil }
+        let saved = WidgetSharedState.shared.readingList.first { $0.id == id }
+        return .offlineTopic(id: id, title: saved?.title ?? "")
+    }
+
+    private static func query(_ name: String, in url: URL) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == name }?.value.flatMap(nonBlank)
+    }
+
+    private static func onlyPathComponent(of url: URL) -> String? {
+        url.pathComponents.count == 2 ? url.pathComponents.last.flatMap(nonBlank) : nil
+    }
+
+    private static func nonBlank(_ text: String) -> String? {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
     }
 
     func consumeRoute() -> Route? {

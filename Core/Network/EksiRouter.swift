@@ -2,7 +2,9 @@ import Foundation
 
 struct EksiRouter {
     static var baseURL: String {
-        UserDefaults.standard.string(forKey: "baseURL") ?? "https://eksisozluk.com"
+        ProcessInfo.processInfo.environment["EKSI_BASE_URL"]
+            ?? UserDefaults.standard.string(forKey: "baseURL")
+            ?? "https://eksisozluk.com"
     }
 
     static let defaultHeaders: [String: String] = [
@@ -39,8 +41,8 @@ struct EksiRouter {
             request.setValue(value, forHTTPHeaderField: key)
         }
 
-        // Follow feeds and message pages and forms return HTTP 500 when
-        // requested as AJAX, even though the same document request succeeds.
+        // Some pages fail or arrive incomplete when requested as AJAX, even
+        // though the same document request succeeds.
         if endpoint.omitsAjaxHeader {
             request.setValue(nil, forHTTPHeaderField: "X-Requested-With")
         }

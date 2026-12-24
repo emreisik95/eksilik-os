@@ -1,9 +1,19 @@
 import SwiftUI
 
 struct SeylerFeedView: View {
-    @StateObject private var viewModel = SeylerFeedViewModel()
+    static let placeholderSymbol = "photo.on.rectangle"
+
+    @StateObject private var viewModel: SeylerFeedViewModel
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var preferences: UserPreferences
+
+    init() {
+        _viewModel = StateObject(wrappedValue: SeylerFeedViewModel())
+    }
+
+    init(viewModel: SeylerFeedViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -170,7 +180,7 @@ struct SeylerFeedView: View {
         } else {
             ZStack {
                 themeManager.current.cellSecondaryColor
-                Image(systemName: "text.image")
+                Image(systemName: Self.placeholderSymbol)
                     .font(.largeTitle)
                     .foregroundColor(themeManager.current.accentColor.opacity(0.72))
             }

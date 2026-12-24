@@ -34,15 +34,21 @@ enum HTMLContentRenderer {
 
         guard let data = styledHTML.data(using: .utf8) else { return nil }
 
-        let imported = try? NSAttributedString(
+        guard let rendered = try? NSMutableAttributedString(
             data: data,
             options: [
                 .documentType: NSAttributedString.DocumentType.html,
                 .characterEncoding: String.Encoding.utf8.rawValue
             ],
             documentAttributes: nil
-        )
-        return imported.map { applyingReadingFont(readingFont, to: $0) }
+        ) else { return nil }
+
+        // The importer ends the last block with whitespace and a newline, which text views
+        // draw as an empty line below the entry.
+        while rendered.string.last?.isWhitespace == true {
+            rendered.deleteCharacters(in: NSRange(location: rendered.length - 1, length: 1))
+        }
+        return applyingReadingFont(readingFont, to: rendered)
     }
 
     /// The HTML importer resolves CSS to system fonts. Swap every run for the reading font while

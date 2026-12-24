@@ -5,17 +5,18 @@ enum SessionPrivacyCleanup {
     static func perform() {
         perform(
             clearCookies: {
-                CookiePersistence.clear()
+                CookiePersistence.shared.clear()
                 Task { @MainActor in
-                    await CookiePersistence.clearWebViewCookies()
+                    await CookiePersistence.shared.clearWebViewCookies()
                 }
             },
             clearDrafts: { EntryDraftStore.shared.clearAll() },
             clearFollowingSnapshot: {
                 WidgetSnapshotStore.shared.clear(source: .following)
             },
+            clearReadingHistory: { ReadingHistoryStore.shared.clear() },
             reloadWidgets: {
-                WidgetCenter.shared.reloadTimelines(ofKind: "EksilikWidget")
+                WidgetCenter.shared.reloadAllTimelines()
             }
         )
     }
@@ -24,11 +25,13 @@ enum SessionPrivacyCleanup {
         clearCookies: () -> Void,
         clearDrafts: () -> Void,
         clearFollowingSnapshot: () -> Void,
+        clearReadingHistory: () -> Void,
         reloadWidgets: () -> Void
     ) {
         clearCookies()
         clearDrafts()
         clearFollowingSnapshot()
+        clearReadingHistory()
         reloadWidgets()
     }
 }

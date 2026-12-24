@@ -52,4 +52,18 @@ final class EntryPageParserTests: XCTestCase {
 
         XCTAssertTrue(page.isTracked)
     }
+
+    func testParseKeepsTheReadersOwnVoteAndTheSeylerArticle() {
+        let html = """
+        <ul id="entry-item-list">
+            <li data-id="9" data-author="amber" data-author-id="1" data-isliked="true" data-seyler-slug="orchard">
+            <div class="content">a</div></li>
+            <li data-id="10" data-author="birch" data-author-id="2" data-isdisliked="true" data-seyler-slug="">
+            <div class="content">b</div></li>
+        </ul>
+        """
+        let entries = EntryPageParser.parse(html: html, currentUsername: nil).entries
+        XCTAssertEqual(entries.map(\.voteState), [.upvoted, .downvoted])
+        XCTAssertEqual(entries.map(\.seylerSlug), ["orchard", nil])
+    }
 }

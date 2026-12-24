@@ -4,6 +4,12 @@ import Kanna
 struct MessageParser {
     static func parseThreadList(html: String) -> [MessageThread] {
         guard let doc = HTMLParser.parse(html) else { return [] }
+        let listItems = Array(doc.css("#msg-pinned-threads .msg-list-item, #msg-threads .msg-list-item"))
+        if !listItems.isEmpty {
+            var seen = Set<String>()
+            return listItems.compactMap(parseListItem).filter { seen.insert($0.id).inserted }
+        }
+
         let legacyRows = Array(doc.css("ul[id^=threads] li"))
         if !legacyRows.isEmpty {
             return legacyRows.compactMap(parseThread)
@@ -11,6 +17,13 @@ struct MessageParser {
 
         let currentRows = Array(doc.css(".message-thread-list .thread"))
         return currentRows.compactMap(parseThread)
+    }
+
+    /// Whether the page is an inbox without conversations, as opposed to a page
+    /// whose markup this parser does not know.
+    static func isEmptyInbox(html: String) -> Bool {
+        guard let doc = HTMLParser.parse(html), doc.at_css(".msg-list-item") == nil else { return false }
+        return doc.at_css(".msg-list-page, #msg-threads, ul[id^=threads], .message-thread-list") != nil
     }
 
     static func threadIdentifier(from href: String) -> String? {
@@ -37,6 +50,25 @@ struct MessageParser {
         let identifier = (pathParts[1].removingPercentEncoding ?? pathParts[1])
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return identifier.isEmpty ? nil : identifier
+    }
+
+    private static func parseListItem(row: Kanna.XMLElement) -> MessageThread? {
+        let href = row.at_css("a.msg-list-thread-link")?["href"] ?? row["data-thread-url"]
+        let username = normalizedText(row.at_css(".msg-list-nick")?.text ?? row["data-nick"])
+        guard let href, let identifier = threadIdentifier(from: href), !username.isEmpty else { return nil }
+
+        let unreadCount = row["data-unread-count"].flatMap(Int.init) ?? 0
+        let classNames = row.className?.split(separator: " ") ?? []
+        return MessageThread(
+            id: identifier,
+            username: username,
+            preview: normalizedText(row.at_css(".msg-list-preview")?.text ?? row["data-summary"]),
+            date: normalizedText(row.at_css("time")?.text),
+            messageCount: "",
+            link: identifier,
+            isUnread: unreadCount > 0 || classNames.contains("is-unread"),
+            avatarURL: ImageURLNormalizer.avatar(row.at_css(".msg-list-avatar")?["src"])
+        )
     }
 
     private static func parseThread(row: Kanna.XMLElement) -> MessageThread? {
@@ -82,7 +114,8 @@ struct MessageParser {
             date: date,
             messageCount: count,
             link: identifier,
-            isUnread: isUnread
+            isUnread: isUnread,
+            avatarURL: ImageURLNormalizer.avatar(row.at_css("img[class*=avatar]")?["src"])
         )
     }
 
