@@ -81,7 +81,8 @@ final class WidgetHomeTests: XCTestCase {
         XCTAssertTrue(install.waitForExistence(timeout: 6), home.debugDescription)
         let quick = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ AND value CONTAINS[c] %@",
                                                      "kısayollar", "Medium")).firstMatch
-        for _ in 0..<5 where !quick.exists {
+        // Quick access is the last widget in the bundle, after every size of the others.
+        for _ in 0..<24 where !quick.exists {
             let left = home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.52))
             let right = home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.52))
             right.press(forDuration: 0.05, thenDragTo: left)
